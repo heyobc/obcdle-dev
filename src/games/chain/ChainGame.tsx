@@ -1,25 +1,54 @@
 
-import { useEffect, useRef, useState } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
+
 import FeedbackPanel from './FeedbackPanel'
+import StatisticsPanel from './StatisticsPanel'
+
+import { recordCompletedGame } from './statistics'
 
 import {
   loadHistory,
   saveHistory,
-  selectNextPuzzle,
 } from './history'
 
-type Difficulty = 'easy' | 'medium' | 'hard'
+import {
+  createGameSession,
+  loadGameMode,
+  saveGameMode,
+  type GameMode,
+  type SessionPuzzle,
+} from './gameSession'
 
-interface Puzzle {
-  id: string
-  difficulty: Difficulty
-  solution: string[]
-  mistake_limit: number
-  review_status: string
-}
+import {
+  createClues,
+  evaluateAnswer,
+  type Difficulty,
+} from './answerEngine'
+
+import {
+  createSavedGame,
+  loadSavedGame,
+  saveGame,
+  loadActiveSlot,
+  saveActiveSlot,
+  migrateLegacySave,
+  type SavedGame,
+  type MessageType,
+} from './gameStorage'
+
+import {
+  getDailyDate,
+  getDailyPuzzle,
+  getDailyPuzzleDate,
+  getDailyNumber,
+} from './dailyChallenge'
 
 // ==========================================
-// PUZZLE DATABASE
+// LOAD PUZZLES
 // ==========================================
 
 const dataFiles = import.meta.glob<string>(
@@ -33,11 +62,15 @@ const dataFiles = import.meta.glob<string>(
 
 const rawData = Object.values(dataFiles)[0]
 
-const puzzles: Puzzle[] = rawData
-  ? (JSON.parse(rawData) as Puzzle[]).filter(
+const puzzles: SessionPuzzle[] = rawData
+  ? (JSON.parse(rawData) as SessionPuzzle[]).filter(
       puzzle => puzzle.review_status === 'approved'
     )
   : []
+
+// ==========================================
+// CONFIGURATION
+// ==========================================
 
 const KEYBOARD = [
   'ERTYUIOPĞÜ',
@@ -57,129 +90,401 @@ const HINT_LIMITS = {
   hard: 0,
 }
 
-function normalizeWord(word: string): string {
-  return word
+const GAME_MODES: {
+  value: GameMode
+  label: string
+}[] = [
+  { value: 'classic', label: 'Klasik' },
+  { value: 'unlimited', label: 'Sınırsız' },
+  { value: 'daily', label: 'Günlük' },
+]
+
+interface GameState {
+  game: SavedGame
+  history: ReturnType<typeof loadHistory>
+}
+
+// ==========================================
+// WORD UTILITIES
+// ==========================================
+
+function normalizeWord(value: string) {
+  return value
     .normalize('NFC')
     .toLocaleLowerCase('tr-TR')
-    .replace(/[^abcçdefgğhıijklmnoöprsştuüvyz]/g, '')
-}
-
-function uppercase(word: string): string {
-  return word.toLocaleUpperCase('tr-TR')
-}
-
-// ==========================================
-// GAME COMPONENT
-// ==========================================
-
-function Game({ available }: { available: Puzzle[] }) {
-
-  const [session, setSession] = useState(() => {
-    const history = loadHistory()
-
-    const difficulty = available.some(
-      puzzle => puzzle.difficulty === 'easy'
+    .replace(
+      /[^abcçdefgğhıijklmnoöprsştuüvyz]/g,
+      ''
     )
+}
+
+function uppercase(value: string) {
+  return value.toLocaleUpperCase('tr-TR')
+}
+
+// ==========================================
+// SAVE COMPATIBILITY
+// ==========================================
+
+function isCompatibleSave(
+  saved: SavedGame,
+  available: SessionPuzzle[]
+): boolean {
+
+  if (saved.source === 'dynamic') {
+    return true
+  }
+
+  if (saved.mode === 'daily') {
+
+    try {
+
+      const date = getDailyPuzzleDate(saved.puzzle)
+
+      if (!date || date !== getDailyDate()) {
+        return false
+      }
+
+      const expected = getDailyPuzzle(available, date)
+
+      return (
+        saved.puzzle.id === expected.id &&
+        saved.puzzle.mistake_limit === expected.mistake_limit &&
+        JSON.stringify(saved.puzzle.solution) ===
+          JSON.stringify(expected.solution)
+      )
+
+    } catch {
+      return false
+    }
+  }
+
+  return available.some(
+    puzzle =>
+      puzzle.id === saved.puzzle.id &&
+      puzzle.difficulty === saved.puzzle.difficulty &&
+      puzzle.mistake_limit === saved.puzzle.mistake_limit &&
+      JSON.stringify(puzzle.solution) ===
+        JSON.stringify(saved.puzzle.solution)
+  )
+}
+
+// ==========================================
+// OPEN GAME SLOT
+// ==========================================
+
+function openGameSlot(
+  available: SessionPuzzle[],
+  difficulty: Difficulty,
+  mode: GameMode,
+  history: ReturnType<typeof loadHistory>
+): GameState {
+
+  const targetDifficulty =
+    mode === 'daily' ? 'medium' : difficulty
+
+  const saved = loadSavedGame(mode, targetDifficulty)
+
+  if (saved && isCompatibleSave(saved, available)) {
+
+    return {
+      game: saved,
+      history,
+    }
+  }
+
+  const session = createGameSession({
+    available,
+    difficulty: targetDifficulty,
+    mode,
+    history,
+  })
+
+  return {
+    game: createSavedGame(session),
+    history: session.history,
+  }
+}
+
+// ==========================================
+// INITIAL GAME
+// ==========================================
+
+function initializeGame(
+  available: SessionPuzzle[]
+): GameState {
+
+  migrateLegacySave()
+
+  const history = loadHistory()
+  const activeSlot = loadActiveSlot()
+
+  const defaultDifficulty =
+    available.some(puzzle => puzzle.difficulty === 'easy')
       ? 'easy'
       : available[0].difficulty
 
-    return selectNextPuzzle(
-      available,
-      difficulty,
-      history
+  const difficulty =
+    activeSlot &&
+    available.some(
+      puzzle =>
+        puzzle.difficulty === activeSlot.difficulty
     )
-  })
+      ? activeSlot.difficulty
+      : defaultDifficulty
 
-  const puzzle = session.puzzle
+  const mode = activeSlot?.mode ?? loadGameMode()
 
-  const [activeRow, setActiveRow] = useState(1)
-  const [mistakes, setMistakes] = useState(0)
-  const [guess, setGuess] = useState('')
-  const [round, setRound] = useState(0)
-
-  const [hintsUsed, setHintsUsed] = useState(0)
-  const [hintLetters, setHintLetters] = useState(0)
-
-  const [message, setMessage] = useState(
-    'Verilen ilk harften devam et.'
+  return openGameSlot(
+    available,
+    difficulty,
+    mode,
+    history
   )
+}
+
+// ==========================================
+// MAIN GAME
+// ==========================================
+
+function Game({
+  available,
+}: {
+  available: SessionPuzzle[]
+}) {
+
+  const [state, setState] = useState<GameState>(
+    () => initializeGame(available)
+  )
+
+  const [showStatistics, setShowStatistics] =
+    useState(false)
+
+  const [round, setRound] = useState(0)
 
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const totalWords = puzzle.solution.length
+  const statisticsButtonRef =
+    useRef<HTMLButtonElement>(null)
 
+  const { game, history } = state
+
+  const {
+    puzzle,
+    mode,
+    currentSolution,
+    activeRow,
+    mistakes,
+    guess,
+    hintsUsed,
+    hintLetters,
+    alternativeAnswers,
+    message,
+    messageType,
+  } = game
+
+  const isDaily = mode === 'daily'
+
+  const dailyDate = isDaily
+    ? getDailyPuzzleDate(puzzle)
+    : null
+
+  const clues = createClues(
+    puzzle.solution,
+    puzzle.difficulty
+  )
+
+  const totalWords = currentSolution.length
   const won = activeRow >= totalWords
   const lost = mistakes >= puzzle.mistake_limit
   const finished = won || lost
 
   const hideLength = puzzle.difficulty === 'hard'
 
-  const hintLimit = HINT_LIMITS[puzzle.difficulty]
-
-  const remainingHints = Math.max(
-    0,
-    hintLimit - hintsUsed
-  )
-
-  const remaining = Math.max(
-    0,
-    puzzle.mistake_limit - mistakes
-  )
-
   const currentWord = finished
     ? ''
-    : puzzle.solution[activeRow]
+    : currentSolution[activeRow]
 
   const fixedPrefix = currentWord.slice(
     0,
     1 + hintLetters
   )
 
-  const availableDifficulties = (
-    ['easy', 'medium', 'hard'] as Difficulty[]
-  ).filter(difficulty =>
-    available.some(
-      item => item.difficulty === difficulty
-    )
+  const remainingLives = Math.max(
+    0,
+    puzzle.mistake_limit - mistakes
   )
 
+  const hintsRemaining =
+    HINT_LIMITS[puzzle.difficulty] - hintsUsed
+
+  const solutionChanged = currentSolution.some(
+    (word, index) => word !== puzzle.solution[index]
+  )
+
+  const feedbackPuzzle = {
+    ...puzzle,
+
+    id: solutionChanged
+      ? `${puzzle.id}:alternative:${currentSolution.join('|')}`
+      : puzzle.id,
+
+    solution: currentSolution,
+  }
+
   // ========================================
-  // PERSISTENT GAME HISTORY
+  // STATE UPDATE
+  // ========================================
+
+  function updateGame(
+    updater: (previous: SavedGame) => SavedGame
+  ) {
+
+    setState(previous => ({
+      ...previous,
+      game: updater(previous.game),
+    }))
+  }
+
+  // ========================================
+  // AUTOMATIC SAVE
   // ========================================
 
   useEffect(() => {
-    const saved = saveHistory(session.history)
 
-    if (!saved) {
-      console.warn(
-        'OBCDLE: Game history could not be saved.'
+    const gameSaved = saveGame(game)
+
+    const slotSaved = saveActiveSlot(
+      game.mode,
+      game.puzzle.difficulty
+    )
+
+    if (!gameSaved || !slotSaved) {
+      console.warn('Game could not be saved.')
+    }
+
+  }, [game])
+
+  useEffect(() => {
+
+    if (!saveHistory(history)) {
+      console.warn('Game history could not be saved.')
+    }
+
+  }, [history])
+
+  // ========================================
+  // STATISTICS
+  // ========================================
+
+  useEffect(() => {
+
+    if (!finished) return
+
+    if (!recordCompletedGame(game)) {
+      console.warn('Statistics could not be saved.')
+    }
+
+  }, [game, finished])
+
+  // ========================================
+  // DAILY MIDNIGHT UPDATE
+  // ========================================
+
+  useEffect(() => {
+
+    if (!isDaily) return
+
+    function checkDailyDate() {
+
+      const today = getDailyDate()
+
+      if (today === dailyDate) return
+
+      if (!saveGame(game)) {
+        console.warn('Previous daily game could not be saved.')
+        return
+      }
+
+      if (finished) {
+        recordCompletedGame(game)
+      }
+
+      const nextState = openGameSlot(
+        available,
+        'medium',
+        'daily',
+        history
+      )
+
+      setState(nextState)
+
+      setShowStatistics(false)
+
+      setRound(previous => previous + 1)
+    }
+
+    const interval = window.setInterval(
+      checkDailyDate,
+      1000
+    )
+
+    window.addEventListener('focus', checkDailyDate)
+
+    return () => {
+
+      window.clearInterval(interval)
+
+      window.removeEventListener(
+        'focus',
+        checkDailyDate
       )
     }
-  }, [session.history])
+
+  }, [
+    isDaily,
+    dailyDate,
+    game,
+    history,
+    available,
+    finished,
+  ])
 
   // ========================================
   // KEYBOARD FOCUS
   // ========================================
 
   useEffect(() => {
-    if (!finished) {
+
+    if (!finished && !showStatistics) {
+
       inputRef.current?.focus({
         preventScroll: true,
       })
     }
-  }, [activeRow, puzzle.id, finished, round])
+
+  }, [
+    activeRow,
+    puzzle.id,
+    mode,
+    finished,
+    round,
+    showStatistics,
+  ])
 
   useEffect(() => {
-    if (finished) return
 
     function handlePageClick(event: MouseEvent) {
+
+      if (finished || showStatistics) return
+
       const target = event.target
 
       if (!(target instanceof Element)) return
 
       if (
         target.closest(
-          'button, select, option, input, textarea, a, label, [contenteditable="true"]'
+          'button, select, option, input, textarea, a, label, dialog, [contenteditable="true"]'
         )
       ) {
         return
@@ -201,88 +506,168 @@ function Game({ available }: { available: Puzzle[] }) {
         handlePageClick
       )
     }
-  }, [finished])
 
-  function focusInput() {
-    inputRef.current?.focus({
-      preventScroll: true,
-    })
+  }, [finished, showStatistics])
+
+  // ========================================
+  // STATISTICS PANEL
+  // ========================================
+
+  function openStatistics() {
+
+    if (finished) recordCompletedGame(game)
+
+    setShowStatistics(true)
+  }
+
+  function closeStatistics() {
+
+    setShowStatistics(false)
+
+    if (finished) {
+      statisticsButtonRef.current?.focus()
+    }
   }
 
   // ========================================
-  // NEW GAME AND ANTI-REPETITION
+  // MESSAGES
   // ========================================
 
-  function newGame(
-    difficulty: Difficulty = puzzle.difficulty
+  function notify(
+    text: string,
+    type: MessageType = 'normal',
+    clearGuess = false
   ) {
+
+    updateGame(previous => ({
+      ...previous,
+      message: text,
+      messageType: type,
+      guess: clearGuess ? '' : previous.guess,
+    }))
+  }
+
+  // ========================================
+  // SWITCH GAME SLOT
+  // ========================================
+
+  function switchGame(
+    difficulty: Difficulty,
+    nextMode: GameMode
+  ) {
+
+    const targetDifficulty =
+      nextMode === 'daily' ? 'medium' : difficulty
+
+    if (
+      targetDifficulty === puzzle.difficulty &&
+      nextMode === mode
+    ) {
+      return
+    }
 
     if (
       !available.some(
-        item => item.difficulty === difficulty
+        item => item.difficulty === targetDifficulty
       )
     ) {
       return
     }
 
-    const next = selectNextPuzzle(
+    if (!saveGame(game)) {
+
+      notify(
+        'Oyun kaydedilemedi. Tekrar dene.',
+        'warning'
+      )
+
+      return
+    }
+
+    if (finished) {
+      recordCompletedGame(game)
+    }
+
+    const nextState = openGameSlot(
       available,
-      difficulty,
-      session.history
+      targetDifficulty,
+      nextMode,
+      history
     )
 
-    setSession(next)
+    saveGameMode(nextMode)
 
-    setActiveRow(1)
-    setMistakes(0)
-    setGuess('')
-    setHintsUsed(0)
-    setHintLetters(0)
+    setState(nextState)
+
     setRound(previous => previous + 1)
-
-    setMessage(
-      'Verilen ilk harften devam et.'
-    )
   }
 
   // ========================================
-  // INPUT MANAGEMENT
+  // NEW GAME
+  // ========================================
+
+  function newGame() {
+
+    if (isDaily) return
+
+    if (finished) {
+      recordCompletedGame(game)
+    }
+
+    const session = createGameSession({
+      available,
+      difficulty: puzzle.difficulty,
+      mode,
+      history,
+    })
+
+    setState({
+      game: createSavedGame(session),
+      history: session.history,
+    })
+
+    setRound(previous => previous + 1)
+  }
+
+  // ========================================
+  // INPUT SYSTEM
   // ========================================
 
   function updateGuess(value: string) {
-    if (finished) return
+
+    if (finished || showStatistics) return
 
     const normalized = normalizeWord(value)
 
-    setGuess(
-      hideLength
-        ? normalized.slice(0, 30)
-        : normalized.slice(
-            0,
-            Math.max(
-              0,
-              currentWord.length -
-                fixedPrefix.length
-            )
-          )
-    )
+    const maximumLength = hideLength
+      ? 30
+      : Math.max(
+          0,
+          currentWord.length - fixedPrefix.length
+        )
+
+    updateGame(previous => ({
+      ...previous,
+      guess: normalized.slice(0, maximumLength),
+    }))
   }
 
   function pressKey(letter: string) {
-    if (finished) return
 
     updateGuess(guess + letter)
-    focusInput()
+
+    inputRef.current?.focus({
+      preventScroll: true,
+    })
   }
 
   function backspace() {
-    if (finished) return
 
-    setGuess(previous =>
-      previous.slice(0, -1)
-    )
+    updateGuess(guess.slice(0, -1))
 
-    focusInput()
+    inputRef.current?.focus({
+      preventScroll: true,
+    })
   }
 
   // ========================================
@@ -293,80 +678,221 @@ function Game({ available }: { available: Puzzle[] }) {
 
     if (
       finished ||
-      remainingHints <= 0 ||
+      showStatistics ||
+      hintsRemaining <= 0 ||
       fixedPrefix.length >= currentWord.length
     ) {
       return
     }
 
-    setHintsUsed(previous => previous + 1)
-    setHintLetters(previous => previous + 1)
-    setGuess('')
+    updateGame(previous => ({
+      ...previous,
+      hintsUsed: previous.hintsUsed + 1,
+      hintLetters: previous.hintLetters + 1,
+      guess: '',
+      message: 'Bir harf açıldı.',
+      messageType: 'success',
+    }))
 
-    setMessage(
-      'Bir harf açıldı. Kalan harfleri tamamla.'
-    )
-
-    focusInput()
+    inputRef.current?.focus({
+      preventScroll: true,
+    })
   }
 
   // ========================================
-  // GUESS VALIDATION
+  // WRONG ANSWER
+  // ========================================
+
+  function registerMistake(text: string) {
+
+    updateGame(previous => ({
+      ...previous,
+
+      mistakes: Math.min(
+        previous.mistakes + 1,
+        previous.puzzle.mistake_limit
+      ),
+
+      guess: '',
+      message: text,
+      messageType: 'error',
+    }))
+
+    inputRef.current?.focus({
+      preventScroll: true,
+    })
+  }
+
+  // ========================================
+  // ACCEPT ANSWER
+  // ========================================
+
+  function acceptAnswer(
+    solution: string[],
+    alternative: boolean
+  ) {
+
+    updateGame(previous => {
+
+      const nextRow = previous.activeRow + 1
+
+      const completed = nextRow >= solution.length
+
+      return {
+        ...previous,
+        currentSolution: [...solution],
+        activeRow: nextRow,
+        guess: '',
+        hintLetters: 0,
+
+        alternativeAnswers:
+          previous.alternativeAnswers +
+          (alternative ? 1 : 0),
+
+        message: completed
+          ? 'Kelime zincirini tamamladın!'
+          : alternative
+            ? 'Alternatif doğru cevap kabul edildi!'
+            : 'Doğru! Sıradaki kelimeye geç.',
+
+        messageType: 'success',
+      }
+    })
+  }
+
+  // ========================================
+  // ANSWER ENGINE
   // ========================================
 
   function submitGuess() {
 
-    if (finished) return
+    if (finished || showStatistics) return
 
-    const answer = fixedPrefix + guess
+    // Prevent submitting an expired daily puzzle.
+
+    if (isDaily && dailyDate !== getDailyDate()) {
+      return
+    }
+
+    const answer = normalizeWord(fixedPrefix + guess)
 
     if (
       !hideLength &&
-      answer.length !== currentWord.length
+      answer.length !== clues[activeRow].length
     ) {
-      setMessage(
-        'Kelimenin bütün harflerini doldur.'
+
+      notify(
+        'Kelimeyi tamamlamalısın.',
+        'warning'
       )
 
-      focusInput()
       return
     }
 
-    if (!guess && answer !== currentWord) {
-      setMessage('Önce bir kelime gir.')
-      focusInput()
+    if (
+      !guess &&
+      fixedPrefix.length < currentWord.length
+    ) {
+
+      notify(
+        'Bir tahmin yazmalısın.',
+        'warning'
+      )
+
       return
     }
 
-    if (answer === currentWord) {
+    const result = evaluateAnswer({
+      answer,
+      activeRow,
+      currentSolution,
+      clues,
+      fixedPrefix,
+    })
 
-      const nextRow = activeRow + 1
+    switch (result.status) {
 
-      setActiveRow(nextRow)
-      setGuess('')
-      setHintLetters(0)
+      case 'correct':
 
-      setMessage(
-        nextRow >= totalWords
-          ? 'Tebrikler! Zinciri tamamladın.'
-          : 'Doğru! Sıradaki kelimeyi bul.'
-      )
+        if (result.solution) {
+          acceptAnswer(result.solution, false)
+        }
 
-    } else {
+        break
 
-      const nextMistakes = mistakes + 1
+      case 'alternative':
 
-      setMistakes(nextMistakes)
-      setGuess('')
+        if (result.solution) {
+          acceptAnswer(result.solution, true)
+        }
 
-      setMessage(
-        nextMistakes >= puzzle.mistake_limit
-          ? 'Oyun bitti. Çözüm gösteriliyor.'
-          : 'Yanlış tahmin. Tekrar dene.'
-      )
+        break
 
-      focusInput()
+      case 'dead_end':
+
+        notify(
+          'Geçerli bağlantı, ancak zincir tamamlanamıyor. Can kaybetmedin.',
+          'warning',
+          true
+        )
+
+        break
+
+      case 'unverified':
+
+        notify(
+          'Bu bağlantı henüz doğrulanmadı. Can kaybetmedin.',
+          'warning',
+          true
+        )
+
+        break
+
+      case 'invalid_clue':
+
+        notify(
+          'Cevap verilen ipuçlarına uymuyor.',
+          'warning'
+        )
+
+        break
+
+      case 'repeated_word':
+
+        registerMistake(
+          'Bu kelimeyi daha önce kullandın.'
+        )
+
+        break
+
+      case 'search_limit':
+
+        notify(
+          'Alternatif zincir doğrulanamadı. Can kaybetmedin.',
+          'warning',
+          true
+        )
+
+        break
+
+      case 'unknown':
+
+        registerMistake(
+          'Bu bağlantı veritabanımızda bulunamadı.'
+        )
+
+        break
+
+      case 'invalid':
+
+        registerMistake('Geçersiz tahmin.')
+
+        break
     }
+
+    inputRef.current?.focus({
+      preventScroll: true,
+    })
   }
 
   // ========================================
@@ -374,63 +900,135 @@ function Game({ available }: { available: Puzzle[] }) {
   // ========================================
 
   return (
-
     <main className="game-container">
 
       <header className="game-header">
 
-        <h1>Kelime Zinciri</h1>
+        <div className="game-title-row">
 
-        <p>
-          Birbirine bağlı kelimeleri keşfet.
-        </p>
+          <h1>OBCDLE</h1>
 
-        <select
-          className="difficulty-select"
-          aria-label="Zorluk seviyesi"
-          value={puzzle.difficulty}
-          onChange={event =>
-            newGame(
-              event.target.value as Difficulty
-            )
-          }
-        >
-          {availableDifficulties.map(difficulty => (
-            <option
-              key={difficulty}
-              value={difficulty}
+          <button
+            ref={statisticsButtonRef}
+            className="statistics-trigger"
+            type="button"
+            aria-label="İstatistikler"
+            aria-haspopup="dialog"
+            title="İstatistikler"
+            onClick={openStatistics}
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
             >
-              {DIFFICULTY_LABELS[difficulty]}
-            </option>
+              <path d="M3 3v18h18" />
+              <path d="M8 16v-3" />
+              <path d="M13 16V8" />
+              <path d="M18 16V5" />
+            </svg>
+          </button>
+
+        </div>
+
+        <p>Kelime Zinciri</p>
+
+        {/* GAME MODES */}
+
+        <div
+          className="game-mode-selector"
+          role="group"
+          aria-label="Oyun modu"
+        >
+          {GAME_MODES.map(item => (
+            <button
+              key={item.value}
+              type="button"
+              aria-pressed={mode === item.value}
+              className={
+                mode === item.value
+                  ? 'mode-button mode-active'
+                  : 'mode-button'
+              }
+              onClick={() => {
+                switchGame(
+                  puzzle.difficulty,
+                  item.value
+                )
+              }}
+            >
+              {item.label}
+            </button>
           ))}
-        </select>
+        </div>
+
+        {/* DAILY TITLE OR DIFFICULTY */}
+
+        {isDaily ? (
+
+          <div className="daily-heading">
+            Günün Bulmacası
+            {dailyDate && (
+              <span>
+                #{getDailyNumber(dailyDate)}
+              </span>
+            )}
+          </div>
+
+        ) : (
+
+          <select
+            value={puzzle.difficulty}
+            aria-label="Zorluk seviyesi"
+            onChange={event =>
+              switchGame(
+                event.target.value as Difficulty,
+                mode
+              )
+            }
+          >
+            {Object.entries(DIFFICULTY_LABELS).map(
+              ([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              )
+            )}
+          </select>
+
+        )}
 
       </header>
 
-      {/* REMAINING LIVES */}
+      {/* LIVES */}
 
       <div
         className="lives"
-        aria-label={`${remaining} hata hakkı kaldı`}
+        aria-label={`${remainingLives} can kaldı`}
       >
-        {Array.from(
-          { length: puzzle.mistake_limit },
-          (_, index) => (
-            <span
-              key={index}
-              className={
-                index < remaining
-                  ? 'heart'
-                  : 'heart empty'
-              }
-            >
-              ♥
-            </span>
-          )
-        )}
+        {Array.from({
+          length: puzzle.mistake_limit,
+        }).map((_, index) => (
+          <span
+            key={index}
+            className={
+              index < remainingLives
+                ? 'heart'
+                : 'heart lost'
+            }
+          >
+            {index < remainingLives ? '❤️' : '🖤'}
+          </span>
+        ))}
       </div>
 
-      {/* GAME FORM */}
+      {/* GUESS FORM */}
 
       <form
         className="guess-form"
@@ -440,127 +1038,119 @@ function Game({ available }: { available: Puzzle[] }) {
         }}
       >
 
-        <div className="board">
+        <div
+          className="board"
+          onClick={() => {
+            if (!finished && !showStatistics) {
+              inputRef.current?.focus({
+                preventScroll: true,
+              })
+            }
+          }}
+        >
 
-          {puzzle.solution.map((word, row) => {
+          {currentSolution.map((word, rowIndex) => {
 
-            const revealed =
-              row === 0 ||
-              row < activeRow ||
-              lost
+            const solved = rowIndex < activeRow
 
             const active =
-              row === activeRow &&
-              !finished
+              rowIndex === activeRow && !finished
+
+            const reveal = solved || lost || won
 
             let letters: string[]
 
-            if (revealed) {
+            if (reveal) {
 
-              letters = Array.from(word)
+              letters = [...word]
 
             } else if (hideLength) {
 
               letters = active
-                ? [
-                    word[0],
-                    ...Array.from(guess),
-                    '…',
-                  ]
-                : [word[0], '…']
+                ? [...fixedPrefix, ...guess, '…']
+                : [clues[rowIndex].firstLetter, '…']
 
             } else {
 
               letters = Array.from(
-                { length: word.length },
-                (_, column) => {
+                {
+                  length:
+                    clues[rowIndex].length ??
+                    word.length,
+                },
+                (_, letterIndex) => {
 
-                  if (column === 0) {
-                    return word[0]
+                  if (active) {
+                    return (
+                      (fixedPrefix + guess)[letterIndex] ?? ''
+                    )
                   }
 
-                  if (
-                    active &&
-                    column < fixedPrefix.length
-                  ) {
-                    return fixedPrefix[column]
-                  }
-
-                  return active
-                    ? guess[
-                        column - fixedPrefix.length
-                      ] ?? ''
+                  return letterIndex === 0
+                    ? clues[rowIndex].firstLetter
                     : ''
                 }
               )
             }
 
             return (
-
               <div
+                key={rowIndex}
                 className={
-                  `word-row ${
-                    active ? 'selected-row' : ''
-                  }`
-                }
-                key={row}
-                onClick={
-                  active ? focusInput : undefined
+                  active
+                    ? 'word-row selected-row'
+                    : 'word-row'
                 }
               >
 
-                {letters.map((letter, column) => {
+                {letters.map((letter, letterIndex) => {
 
-                  const tileClass = revealed
-                    ? lost && row >= activeRow
-                      ? 'tile revealed-answer'
-                      : 'tile correct'
-                    : active
-                      ? 'tile active'
-                      : 'tile'
+                  let tileClass = 'tile'
 
-                  const isClue =
-                    !revealed && column === 0
+                  if (solved) {
 
-                  const isHint =
-                    active &&
-                    column > 0 &&
-                    column < fixedPrefix.length
+                    tileClass += ' correct'
 
-                  const isCursor =
-                    active &&
-                    column ===
+                  } else if (lost) {
+
+                    tileClass += ' revealed-answer'
+
+                  } else if (active) {
+
+                    tileClass += ' active'
+
+                    if (letterIndex === 0) {
+
+                      tileClass += ' clue-tile'
+
+                    } else if (
+                      letterIndex < fixedPrefix.length
+                    ) {
+
+                      tileClass += ' hint-tile'
+
+                    } else if (
+                      letterIndex ===
                       fixedPrefix.length + guess.length
+                    ) {
+
+                      tileClass += ' cursor-tile'
+                    }
+
+                  } else if (letterIndex === 0) {
+
+                    tileClass += ' clue-tile'
+                  }
 
                   return (
                     <div
-                      key={column}
-                      className={[
-                        tileClass,
-                        isClue ? 'clue-tile' : '',
-                        isHint ? 'hint-tile' : '',
-                        isCursor ? 'cursor-tile' : '',
-                      ].join(' ')}
+                      key={letterIndex}
+                      className={tileClass}
                     >
                       {uppercase(letter)}
                     </div>
                   )
                 })}
-
-                {active && (
-                  <input
-                    ref={inputRef}
-                    className="board-input"
-                    value={guess}
-                    aria-label="Kelimenin kalan harfleri"
-                    autoComplete="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    onChange={event =>
-                      updateGuess(event.target.value)
-                    }
-                  />
-                )}
 
               </div>
             )
@@ -568,40 +1158,50 @@ function Game({ available }: { available: Puzzle[] }) {
 
         </div>
 
-        <p className="feedback" aria-live="polite">
+        {/* PHYSICAL KEYBOARD */}
+
+        {!finished && (
+          <input
+            ref={inputRef}
+            className="board-input"
+            value={guess}
+            onChange={event =>
+              updateGuess(event.target.value)
+            }
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            aria-label="Kelime tahmini"
+          />
+        )}
+
+        {/* GAME MESSAGE */}
+
+        <p
+          className={`feedback feedback-${messageType}`}
+          role="status"
+        >
           {message}
         </p>
 
         {!finished && (
-
           <>
 
-            {/* HINT BUTTON */}
+            {/* HINTS */}
 
             {puzzle.difficulty === 'easy' && (
-
               <div className="hint-area">
-
                 <button
                   type="button"
-                  className="hint-button"
-                  onMouseDown={event =>
-                    event.preventDefault()
-                  }
                   onClick={useHint}
                   disabled={
-                    remainingHints <= 0 ||
-                    fixedPrefix.length >=
-                      currentWord.length
+                    hintsRemaining <= 0 ||
+                    fixedPrefix.length >= currentWord.length
                   }
                 >
-                  İpucu ({remainingHints}/{hintLimit})
+                  İpucu al ({hintsRemaining})
                 </button>
-
-                <span className="hint-description">
-                  Bir doğru harf açar.
-                </span>
-
               </div>
             )}
 
@@ -609,64 +1209,44 @@ function Game({ available }: { available: Puzzle[] }) {
 
             <div className="keyboard">
 
-              {KEYBOARD.map((letters, index) => (
-
+              {KEYBOARD.map(row => (
                 <div
+                  key={row}
                   className="keyboard-row"
-                  key={index}
                 >
-
-                  {Array.from(letters).map(letter => (
-
+                  {[...row].map(letter => (
                     <button
-                      type="button"
                       key={letter}
+                      type="button"
                       className="key"
-                      onMouseDown={event =>
-                        event.preventDefault()
-                      }
                       onClick={() => pressKey(letter)}
                     >
                       {letter}
                     </button>
-
                   ))}
-
                 </div>
-
               ))}
 
             </div>
 
-            {/* ACTION BUTTONS */}
+            {/* ACTIONS */}
 
             <div className="actions">
 
               <button
                 type="button"
-                className="secondary-button"
-                onMouseDown={event =>
-                  event.preventDefault()
-                }
                 onClick={backspace}
               >
                 Sil
               </button>
 
-              <button
-                type="submit"
-                className="primary-button"
-                onMouseDown={event =>
-                  event.preventDefault()
-                }
-              >
+              <button type="submit">
                 Tahmin Et
               </button>
 
             </div>
 
           </>
-
         )}
 
       </form>
@@ -674,67 +1254,93 @@ function Game({ available }: { available: Puzzle[] }) {
       {/* GAME RESULT */}
 
       {finished && (
-
-        <div className="result">
+        <div className="game-result">
 
           <h2>
-            {won ? 'Kazandın!' : 'Oyun Bitti'}
+            {won ? 'Tebrikler!' : 'Oyun Bitti'}
           </h2>
 
           <p>
-            {activeRow - 1} / {totalWords - 1}
-            {' kelime çözüldü.'}
+            {won
+              ? 'Kelime zincirini tamamladın.'
+              : 'Hata hakkın kalmadı.'}
           </p>
 
-          <p>Hata sayısı: {mistakes}</p>
+          <p>
+            {currentSolution.map(uppercase).join(' → ')}
+          </p>
 
-          {puzzle.difficulty === 'easy' && (
-            <p>Kullanılan ipucu: {hintsUsed}</p>
+          {hintsUsed > 0 && (
+            <p>
+              Kullanılan ipucu: {hintsUsed}
+            </p>
+          )}
+
+          {alternativeAnswers > 0 && (
+            <p>
+              Alternatif doğru cevap: {alternativeAnswers}
+            </p>
           )}
 
         </div>
-
       )}
 
-      {/* FEEDBACK PANEL */}
+      {/* FEEDBACK */}
 
       {finished && (
         <FeedbackPanel
-          key={`${puzzle.id}-${round}`}
-          puzzle={puzzle}
+          key={`${puzzle.id}-${game.startedAt}-${round}`}
+          puzzle={feedbackPuzzle}
         />
       )}
 
-      {/* NEW GAME BUTTON */}
+      {/* NEW GAME OR DAILY COMPLETION */}
 
-      <button
-        type="button"
-        className="new-game-button"
-        onClick={() => newGame()}
-      >
-        Yeni Oyun
-      </button>
+      {!isDaily && (
+        <button
+          className="new-game-button"
+          type="button"
+          onClick={newGame}
+        >
+          Yeni Oyun
+        </button>
+      )}
 
-      <p className="game-footer">
-        OBCDLE · Kelime Zinciri · v0.6.2 Alpha
-      </p>
+      {isDaily && finished && (
+        <div className="daily-completed">
+          <strong>Yarın tekrar görüşürüz!</strong>
+          <span>
+            Yeni günlük bulmaca 00.00'da açılacak.
+          </span>
+        </div>
+      )}
+
+      {/* STATISTICS */}
+
+      {showStatistics && (
+        <StatisticsPanel onClose={closeStatistics} />
+      )}
+
+      <footer className="game-footer">
+        <p>OBCDLE · Kelime Zinciri · v0.8.4 Alpha</p>
+      </footer>
 
     </main>
-
   )
 }
 
+// ==========================================
+// EXPORT
+// ==========================================
+
 export default function ChainGame() {
 
-  if (puzzles.length === 0) {
+  if (!puzzles.length) {
+
     return (
       <main className="game-container">
-        <h2>Bulmaca bulunamadı.</h2>
-
-        <p>
-          Önce Python veri hazırlama
-          scriptlerini çalıştır.
-        </p>
+        <h1>OBCDLE</h1>
+        <p>Oynanabilir bulmaca bulunamadı.</p>
       </main>
     )
   }

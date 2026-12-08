@@ -1,0 +1,112 @@
+
+import type { SessionPuzzle } from './gameSession'
+
+const START_DATE = '2026-12-09'
+
+const DAILY_CHAINS = [
+  'kurşun kalem ucu açık hava',
+  'kesin kayıt kabul günü geçmiş',
+  'çeyrek altın madeni para cezası',
+  'kişiye özel kalem kutusu kapağı',
+  'baştan başa baş aşağı yukarı',
+  'sil baştan başa baş ağrısı',
+  'soğuk su altı üstü kapalı',
+  'ön kayıt kabul günü geçmiş',
+  'ucu açık ara sıra dışı',
+  'şehir içi boş zaman kazanmak',
+  'ulu orta şekerli kahve makinesi',
+  'doğum günü geçmiş zaman geçirmek',
+  'kişiye özel kalem ucu ucuna',
+  'iş merkezi yönetim kurulu düzen',
+]
+
+export function getDailyDate(
+  date = new Date()
+): string {
+
+  const parts = new Intl.DateTimeFormat(
+    'en-GB',
+    {
+      timeZone: 'Europe/Istanbul',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }
+  ).formatToParts(date)
+
+  const getPart = (type: string) =>
+    parts.find(part => part.type === type)?.value
+
+  return (
+    `${getPart('year')}-${getPart('month')}-${getPart('day')}`
+  )
+}
+
+function getDayIndex(date: string): number {
+
+  const difference =
+    Date.parse(date) -
+    Date.parse(START_DATE)
+
+  return Math.floor(
+    difference / 86400000
+  )
+}
+
+export function getDailyNumber(
+  date = getDailyDate()
+): number {
+
+  return getDayIndex(date) + 1
+}
+
+export function getDailyPuzzle(
+  available: SessionPuzzle[],
+  date = getDailyDate()
+): SessionPuzzle {
+
+  const dayIndex = getDayIndex(date)
+
+  const index =
+    (
+      (dayIndex % DAILY_CHAINS.length) +
+      DAILY_CHAINS.length
+    ) % DAILY_CHAINS.length
+
+  const chain = DAILY_CHAINS[index]
+
+  const basePuzzle = available.find(
+    puzzle =>
+      puzzle.difficulty === 'medium' &&
+      puzzle.solution.join(' ') === chain
+  )
+
+  if (!basePuzzle) {
+    throw new Error(
+      `Daily puzzle is missing: ${chain}`
+    )
+  }
+
+  return {
+    ...basePuzzle,
+
+    id: `daily:${date}:${basePuzzle.id}`,
+
+    solution: [...basePuzzle.solution],
+
+    mistake_limit: 6,
+
+    source: 'daily_challenge',
+  }
+}
+
+export function getDailyPuzzleDate(
+  puzzle: SessionPuzzle
+): string | null {
+
+  const match = puzzle.id.match(
+    /^daily:(\d{4}-\d{2}-\d{2}):/
+  )
+
+  return match?.[1] ?? null
+}

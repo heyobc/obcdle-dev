@@ -591,3 +591,695 @@ button:active {
   }
 }
 
+/* Alternative Answer Engine */
+
+.feedback-success {
+  color: #538d4e;
+}
+
+.feedback-warning {
+  color: #b59f3b;
+}
+
+.feedback-error {
+  color: #d65c5c;
+}
+
+.alternative-indicator {
+  padding: 10px 14px;
+  margin: 10px 0;
+  border: 1px solid rgba(83, 141, 78, 0.4);
+  border-radius: 8px;
+  background: rgba(83, 141, 78, 0.1);
+  color: #538d4e;
+  font-size: 13px;
+  text-align: center;
+}
+
+.engine-stats {
+  font-size: 11px;
+  opacity: 0.65;
+  margin-top: 5px;
+}
+
+
+/* ==========================================
+   GAME ACTION BUTTONS
+   ========================================== */
+
+.actions {
+  display: flex;
+  width: 100%;
+  gap: 10px;
+  margin-top: 12px;
+  margin-bottom: 14px;
+}
+
+.actions button {
+  min-height: 46px;
+  padding: 12px 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background 0.15s ease,
+              transform 0.1s ease;
+}
+
+/* Sil */
+
+.actions button[type="button"] {
+  flex: 1;
+  background: #30343d;
+  border-color: #454a54;
+}
+
+.actions button[type="button"]:hover {
+  background: #454a54;
+}
+
+/* Tahmin Et */
+
+.actions button[type="submit"] {
+  flex: 2;
+  background: #538d4e;
+  border-color: #639d5e;
+}
+
+.actions button[type="submit"]:hover {
+  background: #639d5e;
+}
+
+.actions button:active {
+  transform: scale(0.97);
+}
+
+/* ==========================================
+   HINT BUTTON
+   ========================================== */
+
+.hint-area {
+  display: flex;
+  justify-content: center;
+  margin: 12px 0 18px;
+}
+
+.hint-area button {
+  padding: 10px 20px;
+  background: rgba(181, 159, 59, 0.1);
+  border: 1px solid #b59f3b;
+  border-radius: 8px;
+  color: #d3bc60;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.hint-area button:hover:not(:disabled) {
+  background: rgba(181, 159, 59, 0.2);
+}
+
+.hint-area button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ==========================================
+   DIFFICULTY SELECT
+   ========================================== */
+
+.game-header select {
+  min-width: 120px;
+  padding: 9px 14px;
+  background: #252830;
+  border: 1px solid #454a54;
+  border-radius: 8px;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  color-scheme: dark;
+}
+
+.game-header select option {
+  background: #252830;
+  color: #ffffff;
+}
+
+/* Keyboard accessibility */
+
+.actions button:focus-visible,
+.hint-area button:focus-visible,
+.game-header select:focus-visible {
+  outline: 2px solid #8077a8;
+  outline-offset: 3px;
+}
+
+
+/* ==========================================
+   GAME MODE SELECTOR
+   ========================================== */
+
+.game-mode-selector {
+  display: flex;
+  gap: 5px;
+  width: fit-content;
+  margin: 16px auto 8px;
+  padding: 4px;
+  background: #20232a;
+  border: 1px solid #353943;
+  border-radius: 10px;
+}
+
+.mode-button {
+  min-width: 110px;
+  padding: 10px 18px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: #a8adb7;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mode-button:hover {
+  color: #ffffff;
+  background: #30343d;
+}
+
+.mode-button.mode-active {
+  background: #538d4e;
+  border-color: #639d5e;
+  color: #ffffff;
+}
+
+.mode-button:focus-visible {
+  outline: 2px solid #8077a8;
+  outline-offset: 2px;
+}
+
+.puzzle-source {
+  margin: 8px 0 14px;
+  color: #9298a1;
+  font-size: 11px;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+
+  .mode-button {
+    min-width: 90px;
+    padding: 9px 14px;
+  }
+
+}
+
+/* ==========================================
+   SAVE & RESUME SYSTEM
+   ========================================== */
+
+.save-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 11px;
+  color: #8ab986;
+}
+
+.save-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #538d4e;
+  box-shadow: 0 0 7px rgba(83, 141, 78, 0.4);
+}
+
+.save-status.save-error {
+  color: #d65c5c;
+}
+
+.save-status.save-error::before {
+  background: #d65c5c;
+}
+
+.resume-notice {
+  margin: 12px auto;
+  padding: 10px 14px;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid rgba(83, 141, 78, 0.3);
+  border-radius: 8px;
+  background: rgba(83, 141, 78, 0.08);
+  color: #8ab986;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* Hidden keyboard input fix */
+
+.board-input {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  overflow: hidden !important;
+}
+
+/* Cursor behavior */
+
+.game-container {
+  cursor: default;
+  user-select: none;
+}
+
+.game-container button:not(:disabled),
+.game-container select {
+  cursor: pointer;
+}
+
+.game-container button:disabled {
+  cursor: not-allowed;
+}
+
+.board,
+.word-row,
+.tile {
+  cursor: default;
+}
+/* Multi-Slot Save System */
+
+.save-slot-count {
+  margin-top: 5px;
+  color: #9298a1;
+  font-size: 11px;
+  text-align: center;
+}
+/* Hide technical game information */
+
+.save-status,
+.save-slot-count,
+.resume-notice,
+.puzzle-source,
+.engine-stats {
+  display: none !important;
+}
+
+
+/* ==========================================
+   STATISTICS BUTTON
+   ========================================== */
+
+.game-title-row {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}
+
+.statistics-trigger {
+  position: absolute;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  border: 1px solid #454a54;
+  border-radius: 9px;
+  background: #252830;
+  color: #c4c8d0;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.statistics-trigger:hover {
+  background: #393e48;
+  color: #ffffff;
+}
+
+.statistics-trigger:focus-visible {
+  outline: 2px solid #8077a8;
+  outline-offset: 3px;
+}
+
+/* ==========================================
+   STATISTICS MODAL
+   ========================================== */
+
+.statistics-dialog {
+  width: min(460px, calc(100vw - 28px));
+  max-width: 460px;
+  max-height: 85dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid #353943;
+  border-radius: 16px;
+  background: #181b21;
+  color: #ffffff;
+  box-sizing: border-box;
+  overflow-y: auto;
+  box-shadow: 0 16px 60px rgba(0, 0, 0, 0.45);
+}
+
+.statistics-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.statistics-panel {
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.statistics-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+
+.statistics-header h2 {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.statistics-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: #a8adb7;
+  font-size: 28px;
+  cursor: pointer;
+}
+
+.statistics-close:hover {
+  background: #30343d;
+  color: #ffffff;
+}
+
+/* ==========================================
+   FILTERS
+   ========================================== */
+
+.statistics-filters {
+  display: flex;
+  gap: 5px;
+  padding: 4px;
+  margin-bottom: 9px;
+  border-radius: 9px;
+  background: #20232a;
+}
+
+.statistics-filter {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 6px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: #a8adb7;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.statistics-filter:hover {
+  background: #30343d;
+  color: #ffffff;
+}
+
+.statistics-filter.active {
+  background: #538d4e;
+  color: #ffffff;
+}
+
+/* ==========================================
+   SUMMARY METRICS
+   ========================================== */
+
+.statistics-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 24px 0;
+}
+
+.statistics-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.statistics-metric strong {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.statistics-metric span {
+  color: #a8adb7;
+  font-size: 11px;
+  text-align: center;
+}
+
+/* ==========================================
+   DISTRIBUTION CHART
+   ========================================== */
+
+.statistics-section {
+  padding-top: 20px;
+  margin-top: 20px;
+  border-top: 1px solid #353943;
+}
+
+.statistics-section h3 {
+  margin: 0 0 15px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.statistics-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.statistics-chart-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.statistics-chart-row > span {
+  width: 15px;
+  color: #a8adb7;
+  font-size: 13px;
+  text-align: center;
+}
+
+.statistics-chart-track {
+  flex: 1;
+  min-width: 0;
+}
+
+.statistics-chart-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 24px;
+  height: 23px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background: #538d4e;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  transition: width 0.2s ease;
+}
+
+.statistics-chart-bar.empty {
+  background: #393e48;
+}
+
+/* ==========================================
+   DETAIL METRICS
+   ========================================== */
+
+.statistics-details {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+}
+
+.statistics-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 13px;
+  background: #20232a;
+  border: 1px solid #2d3139;
+  border-radius: 8px;
+}
+
+.statistics-detail span {
+  color: #a8adb7;
+  font-size: 11px;
+}
+
+.statistics-detail strong {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.statistics-empty {
+  padding: 25px 0;
+  color: #a8adb7;
+  text-align: center;
+  font-size: 14px;
+}
+
+/* ==========================================
+   MOBILE
+   ========================================== */
+
+@media (max-width: 480px) {
+
+  .statistics-panel {
+    padding: 18px;
+  }
+
+  .statistics-metric strong {
+    font-size: 25px;
+  }
+
+  .statistics-metric span {
+    font-size: 10px;
+  }
+
+  .statistics-trigger {
+    width: 34px;
+    height: 34px;
+  }
+
+  .statistics-header h2 {
+    font-size: 21px;
+  }
+
+}
+
+/* ==========================================
+   THREE GAME MODES
+   ========================================== */
+
+.game-mode-selector {
+  display: flex;
+  gap: 5px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 16px auto 14px;
+  box-sizing: border-box;
+}
+
+.game-mode-selector .mode-button {
+  flex: 1;
+  min-width: 94px;
+  padding: 10px 12px;
+}
+
+/* ==========================================
+   DAILY CHALLENGE
+   ========================================== */
+
+.daily-heading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #e2e4e8;
+}
+
+.daily-heading span {
+  color: #9298a1;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.daily-completed {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid #353943;
+  border-radius: 10px;
+  background: #20232a;
+  text-align: center;
+}
+
+.daily-completed strong {
+  color: #e2e4e8;
+  font-size: 15px;
+}
+
+.daily-completed span {
+  color: #a8adb7;
+  font-size: 12px;
+}
+
+/* ==========================================
+   MOBILE
+   ========================================== */
+
+@media (max-width: 480px) {
+
+  .game-mode-selector .mode-button {
+    min-width: 75px;
+    padding: 9px 10px;
+    font-size: 12px;
+  }
+
+  .statistics-filter {
+    font-size: 11px;
+  }
+
+}
