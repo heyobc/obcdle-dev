@@ -5,9 +5,11 @@ import {
   useState,
 } from 'react'
 
+import AnswerReportButton from './AnswerReportButton'
 import FeedbackPanel from './FeedbackPanel'
 import StatisticsPanel from './StatisticsPanel'
 
+import type { AnswerReportInput } from './answerReports'
 import { recordCompletedGame } from './statistics'
 
 import {
@@ -261,6 +263,8 @@ function Game({
     useState(false)
 
   const [round, setRound] = useState(0)
+  const [answerReport, setAnswerReport] =
+    useState<AnswerReportInput | null>(null)
 
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -400,6 +404,8 @@ function Game({
       const today = getDailyDate()
 
       if (today === dailyDate) return
+
+      setAnswerReport(null)
 
       if (!saveGame(game)) {
         console.warn('Previous daily game could not be saved.')
@@ -596,6 +602,7 @@ function Game({
     )
 
     saveGameMode(nextMode)
+    setAnswerReport(null)
 
     setState(nextState)
 
@@ -621,6 +628,7 @@ function Game({
       history,
     })
 
+    setAnswerReport(null)
     setState({
       game: createSavedGame(session),
       history: session.history,
@@ -646,9 +654,12 @@ function Game({
           currentWord.length - fixedPrefix.length
         )
 
+    const nextGuess = normalized.slice(0, maximumLength)
+    if (nextGuess !== guess) setAnswerReport(null)
+
     updateGame(previous => ({
       ...previous,
-      guess: normalized.slice(0, maximumLength),
+      guess: nextGuess,
     }))
   }
 
@@ -685,6 +696,7 @@ function Game({
       return
     }
 
+    setAnswerReport(null)
     updateGame(previous => ({
       ...previous,
       hintsUsed: previous.hintsUsed + 1,
@@ -810,7 +822,29 @@ function Game({
       fixedPrefix,
     })
 
-    switch (result.status) {
+    const { status } = result
+    if (
+      status === 'unknown' ||
+      status === 'unverified' ||
+      status === 'dead_end' ||
+      status === 'search_limit'
+    ) {
+      setAnswerReport({
+        previousWord: currentSolution[activeRow - 1],
+        submittedWord: answer,
+        expectedWord: currentWord,
+        puzzleId: puzzle.id,
+        difficulty: puzzle.difficulty,
+        mode,
+        solution: currentSolution,
+        activeRow,
+        reason: status,
+      })
+    } else {
+      setAnswerReport(null)
+    }
+
+    switch (status) {
 
       case 'correct':
 
@@ -1185,6 +1219,10 @@ function Game({
           {message}
         </p>
 
+        {answerReport && (
+          <AnswerReportButton report={answerReport} />
+        )}
+
         {!finished && (
           <>
 
@@ -1322,7 +1360,7 @@ function Game({
       )}
 
       <footer className="game-footer">
-        <p>OBCDLE · Kelime Zinciri · v0.8.4 Alpha</p>
+        <p>OBCDLE · Kelime Zinciri · v0.8.5 Alpha</p>
       </footer>
 
     </main>
