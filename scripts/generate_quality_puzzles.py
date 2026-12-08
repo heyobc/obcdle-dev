@@ -13,6 +13,10 @@ from generate_puzzles import (
 from build_quality_graph import count_solutions
 
 
+# ==========================================
+# CONFIGURATION
+# ==========================================
+
 SEED = 42
 rng = random.Random(SEED)
 
@@ -23,9 +27,18 @@ SETTINGS = {
 }
 
 TARGET_PER_DIFFICULTY = 100
+
 MAX_PATHS_PER_START = 30
 SEARCH_BUDGET = 1500
 
+MAX_EDGE_USAGE = 4
+MAX_SEGMENT_USAGE = 1
+MAX_START_USAGE = 3
+
+
+# ==========================================
+# GRAPH UTILITIES
+# ==========================================
 
 def combine_graphs(graphs):
     combined = {}
@@ -53,6 +66,10 @@ def get_segments(chain):
     ]
 
 
+# ==========================================
+# CANDIDATE GENERATION
+# ==========================================
+
 def generate_candidates(
     graph,
     validation_graph,
@@ -64,6 +81,7 @@ def generate_candidates(
 
     @lru_cache(maxsize=None)
     def can_reach(word, remaining):
+
         if remaining == 0:
             return True
 
@@ -88,6 +106,7 @@ def generate_candidates(
         budget = SEARCH_BUDGET
 
         def dfs(path):
+
             nonlocal found, budget
 
             if budget <= 0:
@@ -113,6 +132,7 @@ def generate_candidates(
                     return
 
                 candidates.append(path.copy())
+
                 return
 
             neighbors = list(
@@ -141,7 +161,12 @@ def generate_candidates(
     return candidates, rejected
 
 
+# ==========================================
+# QUALITY SCORING
+# ==========================================
+
 def calculate_quality(chain, scores):
+
     values = []
 
     for pair in get_edges(chain):
@@ -168,6 +193,10 @@ def calculate_quality(chain, scores):
     )
 
 
+# ==========================================
+# DIVERSITY OPTIMIZATION
+# ==========================================
+
 def select_diverse_puzzles(
     candidates,
     scores,
@@ -175,16 +204,40 @@ def select_diverse_puzzles(
     edge_usage,
     segment_usage
 ):
+
     selected = []
 
     start_usage = Counter()
+    local_edge_usage = Counter()
+    local_segment_usage = Counter()
 
     pool = [
         (chain, calculate_quality(chain, scores))
         for chain in candidates
     ]
 
+    def is_eligible(chain):
+
+        if start_usage[chain[0]] >= MAX_START_USAGE:
+            return False
+
+        for pair in get_edges(chain):
+
+            if local_edge_usage[pair] >= MAX_EDGE_USAGE:
+                return False
+
+        for segment in get_segments(chain):
+
+            if (
+                local_segment_usage[segment]
+                >= MAX_SEGMENT_USAGE
+            ):
+                return False
+
+        return True
+
     def adjusted_score(item):
+
         chain, quality = item
 
         edge_penalty = sum(
@@ -210,6 +263,15 @@ def select_diverse_puzzles(
 
     while pool and len(selected) < TARGET_PER_DIFFICULTY:
 
+        pool = [
+            item
+            for item in pool
+            if is_eligible(item[0])
+        ]
+
+        if not pool:
+            break
+
         index = max(
             range(len(pool)),
             key=lambda i: adjusted_score(pool[i])
@@ -217,13 +279,16 @@ def select_diverse_puzzles(
 
         chain, quality = pool.pop(index)
 
-        edge_usage.update(
-            get_edges(chain)
-        )
+        edges = get_edges(chain)
+        segments = get_segments(chain)
 
-        segment_usage.update(
-            get_segments(chain)
-        )
+        # Global repetition tracking
+        edge_usage.update(edges)
+        segment_usage.update(segments)
+
+        # Difficulty-specific repetition tracking
+        local_edge_usage.update(edges)
+        local_segment_usage.update(segments)
 
         start_usage[chain[0]] += 1
 
@@ -250,10 +315,47 @@ def select_diverse_puzzles(
 
         selected.append(puzzle)
 
+    # Validate repetition limits.
+
+    assert all(
+        count <= MAX_EDGE_USAGE
+        for count in local_edge_usage.values()
+    ), "Edge repetition limit exceeded."
+
+    assert all(
+        count <= MAX_SEGMENT_USAGE
+        for count in local_segment_usage.values()
+    ), "Segment repetition limit exceeded."
+
+    assert all(
+        count <= MAX_START_USAGE
+        for count in start_usage.values()
+    ), "Starting word repetition limit exceeded."
+
+    print(
+        "Maximum edge repetition:",
+        max(local_edge_usage.values(), default=0)
+    )
+
+    print(
+        "Maximum segment repetition:",
+        max(local_segment_usage.values(), default=0)
+    )
+
+    print(
+        "Maximum starting word repetition:",
+        max(start_usage.values(), default=0)
+    )
+
     return selected
 
 
+# ==========================================
+# TESTS
+# ==========================================
+
 def test_solution_counter():
+
     graph = {
         "kara": ["para", "pazar"],
         "para": ["birimi"],
@@ -263,17 +365,28 @@ def test_solution_counter():
     chain = ["kara", "para", "birimi"]
 
     assert count_solutions(
-        graph, chain, hide_length=False
+        graph,
+        chain,
+        hide_length=False
     ) == 1
 
     assert count_solutions(
-        graph, chain, hide_length=True
+        graph,
+        chain,
+        hide_length=True
     ) == 2
 
     print("Solution counter tests: PASSED")
 
 
+# ==========================================
+# MAIN
+# ==========================================
+
 def main():
+
+    rng.seed(SEED)
+
     test_solution_counter()
 
     graphs = {
@@ -285,8 +398,9 @@ def main():
 
     validation_graph = combine_graphs(graphs)
 
+    # Combined Leipzig + Tatoeba scores
     records = load_json(
-        "relation_scores.json"
+        "combined_relation_scores.json"
     )
 
     scores = {
@@ -322,18 +436,49 @@ def main():
 
         all_puzzles.extend(selected)
 
-        unique_edges = {
+        difficulty_edges = Counter(
             pair
             for puzzle in selected
             for pair in get_edges(
                 puzzle["solution"]
             )
-        }
+        )
+
+        difficulty_segments = Counter(
+            segment
+            for puzzle in selected
+            for segment in get_segments(
+                puzzle["solution"]
+            )
+        )
+
+        difficulty_starts = Counter(
+            puzzle["solution"][0]
+            for puzzle in selected
+        )
+
+        unique_edges = set(difficulty_edges)
+
+        quality_values = [
+            puzzle["quality_score"]
+            for puzzle in selected
+        ]
+
+        average_quality = (
+            round(
+                sum(quality_values)
+                / len(quality_values),
+                2
+            )
+            if quality_values
+            else 0
+        )
 
         print("Valid candidates:", len(candidates))
         print("Rejected:", dict(rejected))
         print("Selected puzzles:", len(selected))
         print("Unique edges used:", len(unique_edges))
+        print("Average quality:", average_quality)
 
         print("\nTop sample puzzles:")
 
@@ -354,8 +499,35 @@ def main():
             "valid_candidates": len(candidates),
             "selected_puzzles": len(selected),
             "unique_edges_used": len(unique_edges),
+            "average_quality": average_quality,
+            "maximum_edge_repetition": max(
+                difficulty_edges.values(),
+                default=0
+            ),
+            "maximum_segment_repetition": max(
+                difficulty_segments.values(),
+                default=0
+            ),
+            "maximum_start_repetition": max(
+                difficulty_starts.values(),
+                default=0
+            ),
             "rejected": dict(rejected)
         }
+
+    unique_ids = {
+        puzzle["id"]
+        for puzzle in all_puzzles
+    }
+
+    assert len(unique_ids) == len(all_puzzles), (
+        "Duplicate puzzle IDs detected."
+    )
+
+    assert all(
+        count <= MAX_EDGE_USAGE * len(SETTINGS)
+        for count in edge_usage.values()
+    ), "Global edge repetition limit exceeded."
 
     save_json(
         "quality_puzzle_candidates.json",
@@ -370,16 +542,25 @@ def main():
     print("\n===== FINAL RESULTS =====")
 
     print("Total puzzles:", len(all_puzzles))
+    print("Unique IDs:", len(unique_ids))
 
-    print("Unique IDs:", len({
-        puzzle["id"]
-        for puzzle in all_puzzles
-    }))
+    print(
+        "Total unique connections:",
+        len(edge_usage)
+    )
+
+    print(
+        "Maximum global edge repetition:",
+        max(edge_usage.values(), default=0)
+    )
 
     print("\nMost repeated connections:")
 
     for pair, count in edge_usage.most_common(10):
-        print(f'{" -> ".join(pair)}: {count}')
+
+        print(
+            f'{" -> ".join(pair)}: {count}'
+        )
 
     print("\nQuality puzzle generation completed!")
 

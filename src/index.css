@@ -410,3 +410,184 @@ button:active {
     animation: none;
   }
 }
+
+
+/* ==================================
+   OBCDLE v0.5 - Feedback System
+   ================================== */
+
+.feedback-panel {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 20px 0;
+  padding: 18px;
+  background: #1b1e26;
+  border: 1px solid #353944;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.feedback-panel h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.rating-description {
+  color: #a9afba;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+
+.puzzle-rating {
+  display: flex;
+  gap: 10px;
+}
+
+.vote-button {
+  background: #292d37;
+  border: 1px solid #424650;
+  border-radius: 8px;
+  color: #e5e7eb;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.puzzle-rating .vote-button {
+  flex: 1;
+}
+
+.like-button:hover,
+.like-button.selected {
+  background: #294530;
+  border-color: #538d4e;
+  color: #a9d6a4;
+}
+
+.dislike-button:hover,
+.dislike-button.selected {
+  background: #492b30;
+  border-color: #b85b5b;
+  color: #efa5a5;
+}
+
+.relation-toggle {
+  background: transparent;
+  color: #a9afba;
+  border: none;
+  padding: 14px 0;
+  font-size: 12px;
+  cursor: pointer;
+  width: 100%;
+}
+
+.relation-toggle:hover {
+  color: #ffffff;
+}
+
+.relation-ratings {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.relation-rating-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #242730;
+  border-radius: 7px;
+}
+
+.relation-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.relation-arrow {
+  color: #898f9c;
+  padding: 0 6px;
+}
+
+.relation-vote-actions {
+  display: flex;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.small-vote {
+  padding: 5px 9px;
+  font-size: 15px;
+}
+
+.feedback-status {
+  color: #9fc69b;
+  font-size: 12px;
+  margin: 12px 0;
+}
+
+.feedback-summary {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.feedback-summary > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  background: #242730;
+  padding: 12px 8px;
+  border-radius: 8px;
+}
+
+.feedback-summary span {
+  color: #a9afba;
+  font-size: 11px;
+}
+
+.feedback-summary strong {
+  color: #e5e7eb;
+  font-size: 22px;
+}
+
+.export-feedback-button {
+  background: transparent;
+  color: #969daa;
+  border: none;
+  text-decoration: underline;
+  font-size: 11px;
+  margin-top: 16px;
+  cursor: pointer;
+}
+
+.export-feedback-button:hover {
+  color: #ffffff;
+}
+
+@media (max-width: 420px) {
+
+  .feedback-panel {
+    padding: 12px;
+  }
+
+  .relation-label {
+    font-size: 11px;
+  }
+
+  .small-vote {
+    padding: 5px 7px;
+  }
+}
+

@@ -1,5 +1,12 @@
 
 import { useEffect, useRef, useState } from 'react'
+import FeedbackPanel from './FeedbackPanel'
+
+import {
+  loadHistory,
+  saveHistory,
+  selectNextPuzzle,
+} from './history'
 
 type Difficulty = 'easy' | 'medium' | 'hard'
 
@@ -11,8 +18,12 @@ interface Puzzle {
   review_status: string
 }
 
+// ==========================================
+// PUZZLE DATABASE
+// ==========================================
+
 const dataFiles = import.meta.glob<string>(
-  '../../../data/processed/puzzles_reviewed.json',
+  '../../../data/processed/puzzles_playable.json',
   {
     eager: true,
     query: '?raw',
@@ -57,24 +68,29 @@ function uppercase(word: string): string {
   return word.toLocaleUpperCase('tr-TR')
 }
 
-function randomPuzzle(pool: Puzzle[]): Puzzle {
-  return pool[Math.floor(Math.random() * pool.length)]
-}
+// ==========================================
+// GAME COMPONENT
+// ==========================================
 
 function Game({ available }: { available: Puzzle[] }) {
-  const [puzzle, setPuzzle] = useState(() => {
-    const easyPuzzles = available.filter(
-      item => item.difficulty === 'easy'
-    )
 
-    return randomPuzzle(
-      easyPuzzles.length ? easyPuzzles : available
+  const [session, setSession] = useState(() => {
+    const history = loadHistory()
+
+    const difficulty = available.some(
+      puzzle => puzzle.difficulty === 'easy'
+    )
+      ? 'easy'
+      : available[0].difficulty
+
+    return selectNextPuzzle(
+      available,
+      difficulty,
+      history
     )
   })
 
-  const [usedIds, setUsedIds] = useState<string[]>(
-    () => [puzzle.id]
-  )
+  const puzzle = session.puzzle
 
   const [activeRow, setActiveRow] = useState(1)
   const [mistakes, setMistakes] = useState(0)
@@ -127,7 +143,24 @@ function Game({ available }: { available: Puzzle[] }) {
     )
   )
 
-  // Automatically focus the active word.
+  // ========================================
+  // PERSISTENT GAME HISTORY
+  // ========================================
+
+  useEffect(() => {
+    const saved = saveHistory(session.history)
+
+    if (!saved) {
+      console.warn(
+        'OBCDLE: Game history could not be saved.'
+      )
+    }
+  }, [session.history])
+
+  // ========================================
+  // KEYBOARD FOCUS
+  // ========================================
+
   useEffect(() => {
     if (!finished) {
       inputRef.current?.focus({
@@ -136,7 +169,6 @@ function Game({ available }: { available: Puzzle[] }) {
     }
   }, [activeRow, puzzle.id, finished, round])
 
-  // Restore typing focus when clicking empty areas.
   useEffect(() => {
     if (finished) return
 
@@ -177,48 +209,29 @@ function Game({ available }: { available: Puzzle[] }) {
     })
   }
 
+  // ========================================
+  // NEW GAME AND ANTI-REPETITION
+  // ========================================
+
   function newGame(
     difficulty: Difficulty = puzzle.difficulty
   ) {
-    const difficultyPool = available.filter(
-      item => item.difficulty === difficulty
-    )
 
-    if (difficultyPool.length === 0) return
-
-    let pool = difficultyPool.filter(
-      item => !usedIds.includes(item.id)
-    )
-
-    const resetHistory = pool.length === 0
-
-    if (resetHistory) {
-      pool = difficultyPool.filter(
-        item => item.id !== puzzle.id
+    if (
+      !available.some(
+        item => item.difficulty === difficulty
       )
-
-      if (pool.length === 0) {
-        pool = difficultyPool
-      }
+    ) {
+      return
     }
 
-    const next = randomPuzzle(pool)
+    const next = selectNextPuzzle(
+      available,
+      difficulty,
+      session.history
+    )
 
-    setPuzzle(next)
-
-    setUsedIds(previous => {
-      if (resetHistory) {
-        const otherIds = previous.filter(
-          id => !difficultyPool.some(
-            item => item.id === id
-          )
-        )
-
-        return [...otherIds, next.id]
-      }
-
-      return [...previous, next.id]
-    })
+    setSession(next)
 
     setActiveRow(1)
     setMistakes(0)
@@ -231,6 +244,10 @@ function Game({ available }: { available: Puzzle[] }) {
       'Verilen ilk harften devam et.'
     )
   }
+
+  // ========================================
+  // INPUT MANAGEMENT
+  // ========================================
 
   function updateGuess(value: string) {
     if (finished) return
@@ -268,8 +285,12 @@ function Game({ available }: { available: Puzzle[] }) {
     focusInput()
   }
 
-  // Reveal one additional correct letter.
+  // ========================================
+  // HINT SYSTEM
+  // ========================================
+
   function useHint() {
+
     if (
       finished ||
       remainingHints <= 0 ||
@@ -289,7 +310,12 @@ function Game({ available }: { available: Puzzle[] }) {
     focusInput()
   }
 
+  // ========================================
+  // GUESS VALIDATION
+  // ========================================
+
   function submitGuess() {
+
     if (finished) return
 
     const answer = fixedPrefix + guess
@@ -313,22 +339,21 @@ function Game({ available }: { available: Puzzle[] }) {
     }
 
     if (answer === currentWord) {
+
       const nextRow = activeRow + 1
 
       setActiveRow(nextRow)
       setGuess('')
       setHintLetters(0)
 
-      if (nextRow >= totalWords) {
-        setMessage(
-          'Tebrikler! Zinciri tamamladın.'
-        )
-      } else {
-        setMessage(
-          'Doğru! Sıradaki kelimeyi bul.'
-        )
-      }
+      setMessage(
+        nextRow >= totalWords
+          ? 'Tebrikler! Zinciri tamamladın.'
+          : 'Doğru! Sıradaki kelimeyi bul.'
+      )
+
     } else {
+
       const nextMistakes = mistakes + 1
 
       setMistakes(nextMistakes)
@@ -344,10 +369,16 @@ function Game({ available }: { available: Puzzle[] }) {
     }
   }
 
+  // ========================================
+  // GAME INTERFACE
+  // ========================================
+
   return (
+
     <main className="game-container">
 
       <header className="game-header">
+
         <h1>Kelime Zinciri</h1>
 
         <p>
@@ -373,7 +404,10 @@ function Game({ available }: { available: Puzzle[] }) {
             </option>
           ))}
         </select>
+
       </header>
+
+      {/* REMAINING LIVES */}
 
       <div
         className="lives"
@@ -396,6 +430,8 @@ function Game({ available }: { available: Puzzle[] }) {
         )}
       </div>
 
+      {/* GAME FORM */}
+
       <form
         className="guess-form"
         onSubmit={event => {
@@ -403,9 +439,11 @@ function Game({ available }: { available: Puzzle[] }) {
           submitGuess()
         }}
       >
+
         <div className="board">
 
           {puzzle.solution.map((word, row) => {
+
             const revealed =
               row === 0 ||
               row < activeRow ||
@@ -418,9 +456,11 @@ function Game({ available }: { available: Puzzle[] }) {
             let letters: string[]
 
             if (revealed) {
+
               letters = Array.from(word)
 
             } else if (hideLength) {
+
               letters = active
                 ? [
                     word[0],
@@ -430,9 +470,11 @@ function Game({ available }: { available: Puzzle[] }) {
                 : [word[0], '…']
 
             } else {
+
               letters = Array.from(
                 { length: word.length },
                 (_, column) => {
+
                   if (column === 0) {
                     return word[0]
                   }
@@ -446,8 +488,7 @@ function Game({ available }: { available: Puzzle[] }) {
 
                   return active
                     ? guess[
-                        column -
-                        fixedPrefix.length
+                        column - fixedPrefix.length
                       ] ?? ''
                     : ''
                 }
@@ -455,6 +496,7 @@ function Game({ available }: { available: Puzzle[] }) {
             }
 
             return (
+
               <div
                 className={
                   `word-row ${
@@ -466,7 +508,9 @@ function Game({ available }: { available: Puzzle[] }) {
                   active ? focusInput : undefined
                 }
               >
+
                 {letters.map((letter, column) => {
+
                   const tileClass = revealed
                     ? lost && row >= activeRow
                       ? 'tile revealed-answer'
@@ -476,8 +520,7 @@ function Game({ available }: { available: Puzzle[] }) {
                       : 'tile'
 
                   const isClue =
-                    !revealed &&
-                    column === 0
+                    !revealed && column === 0
 
                   const isHint =
                     active &&
@@ -487,8 +530,7 @@ function Game({ available }: { available: Puzzle[] }) {
                   const isCursor =
                     active &&
                     column ===
-                      fixedPrefix.length +
-                      guess.length
+                      fixedPrefix.length + guess.length
 
                   return (
                     <div
@@ -497,9 +539,7 @@ function Game({ available }: { available: Puzzle[] }) {
                         tileClass,
                         isClue ? 'clue-tile' : '',
                         isHint ? 'hint-tile' : '',
-                        isCursor
-                          ? 'cursor-tile'
-                          : '',
+                        isCursor ? 'cursor-tile' : '',
                       ].join(' ')}
                     >
                       {uppercase(letter)}
@@ -517,15 +557,15 @@ function Game({ available }: { available: Puzzle[] }) {
                     autoCapitalize="off"
                     spellCheck={false}
                     onChange={event =>
-                      updateGuess(
-                        event.target.value
-                      )
+                      updateGuess(event.target.value)
                     }
                   />
                 )}
+
               </div>
             )
           })}
+
         </div>
 
         <p className="feedback" aria-live="polite">
@@ -533,9 +573,15 @@ function Game({ available }: { available: Puzzle[] }) {
         </p>
 
         {!finished && (
+
           <>
+
+            {/* HINT BUTTON */}
+
             {puzzle.difficulty === 'easy' && (
+
               <div className="hint-area">
+
                 <button
                   type="button"
                   className="hint-button"
@@ -555,16 +601,23 @@ function Game({ available }: { available: Puzzle[] }) {
                 <span className="hint-description">
                   Bir doğru harf açar.
                 </span>
+
               </div>
             )}
 
+            {/* VIRTUAL KEYBOARD */}
+
             <div className="keyboard">
+
               {KEYBOARD.map((letters, index) => (
+
                 <div
                   className="keyboard-row"
                   key={index}
                 >
+
                   {Array.from(letters).map(letter => (
+
                     <button
                       type="button"
                       key={letter}
@@ -572,18 +625,23 @@ function Game({ available }: { available: Puzzle[] }) {
                       onMouseDown={event =>
                         event.preventDefault()
                       }
-                      onClick={() =>
-                        pressKey(letter)
-                      }
+                      onClick={() => pressKey(letter)}
                     >
                       {letter}
                     </button>
+
                   ))}
+
                 </div>
+
               ))}
+
             </div>
 
+            {/* ACTION BUTTONS */}
+
             <div className="actions">
+
               <button
                 type="button"
                 className="secondary-button"
@@ -604,13 +662,21 @@ function Game({ available }: { available: Puzzle[] }) {
               >
                 Tahmin Et
               </button>
+
             </div>
+
           </>
+
         )}
+
       </form>
 
+      {/* GAME RESULT */}
+
       {finished && (
+
         <div className="result">
+
           <h2>
             {won ? 'Kazandın!' : 'Oyun Bitti'}
           </h2>
@@ -625,8 +691,21 @@ function Game({ available }: { available: Puzzle[] }) {
           {puzzle.difficulty === 'easy' && (
             <p>Kullanılan ipucu: {hintsUsed}</p>
           )}
+
         </div>
+
       )}
+
+      {/* FEEDBACK PANEL */}
+
+      {finished && (
+        <FeedbackPanel
+          key={`${puzzle.id}-${round}`}
+          puzzle={puzzle}
+        />
+      )}
+
+      {/* NEW GAME BUTTON */}
 
       <button
         type="button"
@@ -637,14 +716,16 @@ function Game({ available }: { available: Puzzle[] }) {
       </button>
 
       <p className="game-footer">
-        OBCDLE · Kelime Zinciri · v0.3 Alpha
+        OBCDLE · Kelime Zinciri · v0.6.2 Alpha
       </p>
 
     </main>
+
   )
 }
 
 export default function ChainGame() {
+
   if (puzzles.length === 0) {
     return (
       <main className="game-container">

@@ -34,6 +34,20 @@ BLOCKED_WORDS = {
     "uyuşturucu", "ırzı"
 }
 
+BLOCKED_PAIRS.update({
+    ("otomatik", "olarak"),
+    ("olarak", "görmek"),
+    ("japon", "yeni"),
+    ("beyaz", "rusya"),
+    ("kapı", "duvar"),
+    ("on", "üç"),
+    ("on", "beş"),
+    ("üç", "beş"),
+    ("üç", "yüz"),
+    ("beş", "yüz"),
+    ("yüz", "bin"),
+    ("yüz", "binlerce"),
+})
 
 def build_quality_graph(graph, scores):
     filtered = {}
@@ -182,7 +196,7 @@ def sample_chains(graph, validation_graph, difficulty):
 
 
 def main():
-    records = load_json("relation_scores.json")
+    records = load_json("combined_relation_scores.json")
 
     scores = {
         (row["first"], row["second"]): row
