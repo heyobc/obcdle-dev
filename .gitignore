@@ -22,3 +22,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Raw dictionary datasets
+data/raw/
+
+# Generated datasets
+data/processed/
+
+# Python cache
+__pycache__/
