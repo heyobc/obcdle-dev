@@ -1,9 +1,32 @@
 <!doctype html>
-<html lang="en">
+<html lang="tr">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (() => {
+        let preference = 'dark'
+        try {
+          const stored = localStorage.getItem('obcdle_theme_v1')
+          if (stored === 'light' || stored === 'system') preference = stored
+        } catch {
+          // Storage may be unavailable before the app starts.
+        }
+
+        const root = document.documentElement
+        root.dataset.themePreference = preference
+        root.dataset.theme = preference === 'system'
+          ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+          : preference
+      })()
+    </script>
+    <style>
+      :root { color-scheme: dark; background-color: var(--background, #120F1A); }
+      :root[data-theme='light'] { color-scheme: light; background-color: var(--background, #F6F3FA); }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400..800;1,800&amp;display=swap" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>obcdle</title>
   </head>
   <body>

@@ -1,4 +1,5 @@
 
+import { isTrustedChain } from './answerEngine'
 import type { SessionPuzzle } from './gameSession'
 
 const START_DATE = '2026-12-09'
@@ -74,18 +75,20 @@ export function getDailyPuzzle(
     ) % DAILY_CHAINS.length
 
   const chain = DAILY_CHAINS[index]
-
-  const basePuzzle = available.find(
-    puzzle =>
-      puzzle.difficulty === 'medium' &&
-      puzzle.solution.join(' ') === chain
+  const eligible = available.filter(puzzle =>
+    puzzle.review_status === 'approved' &&
+    puzzle.difficulty === 'medium' &&
+    typeof puzzle.id === 'string' &&
+    isTrustedChain(puzzle.solution, 5),
   )
 
-  if (!basePuzzle) {
-    throw new Error(
-      `Daily puzzle is missing: ${chain}`
-    )
+  if (!eligible.length) {
+    throw new Error('No playable daily puzzle available.')
   }
+
+  const replacementIndex = ((dayIndex % eligible.length) + eligible.length) % eligible.length
+  const basePuzzle = eligible.find(puzzle => puzzle.solution.join(' ') === chain) ??
+    eligible.sort((first, second) => first.id < second.id ? -1 : first.id > second.id ? 1 : 0)[replacementIndex]
 
   return {
     ...basePuzzle,

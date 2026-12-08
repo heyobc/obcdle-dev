@@ -1,0 +1,118 @@
+.settings-dialog {
+  width: min(calc(100% - 2 * var(--dialog-gutter)), 400px);
+  max-height: 88dvh;
+  max-height: min(88dvh, var(--dialog-safe-height));
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text-primary);
+  overscroll-behavior: contain;
+}
+
+.settings-dialog::backdrop {
+  background: var(--modal-backdrop);
+}
+
+.settings-panel {
+  padding: var(--space-3) clamp(12px, 4vw, 24px) var(--space-4);
+}
+
+.settings-panel header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  background: var(--surface);
+}
+
+.settings-panel h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  letter-spacing: -0.035em;
+}
+
+.settings-panel svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.settings-close {
+  min-width: 44px;
+  padding-inline: 0;
+}
+
+.settings-close:focus-visible,
+.theme-option:has(input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.settings-panel fieldset {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-panel legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 750;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--interactive-border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color var(--transition), border-color var(--transition);
+}
+
+.theme-option:hover {
+  background: var(--surface-hover);
+}
+
+.theme-option:has(input:checked) {
+  border-color: var(--focus-color);
+  background: var(--panel);
+  font-weight: 800;
+}
+
+.theme-option svg {
+  color: var(--soft-lavender);
+}
+
+.theme-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0 0 0 auto;
+  accent-color: var(--primary-action);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-panel button,
+  .theme-option {
+    transition: none;
+  }
+
+  .settings-panel button:active {
+    transform: none;
+  }
+}

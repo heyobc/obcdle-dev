@@ -49,29 +49,26 @@ const graphFiles = import.meta.glob<string>(
 
 const rawGraph = Object.values(graphFiles)[0]
 
+function isWordGraph(value: unknown): value is WordGraph {
+  return !!value && typeof value === 'object' && !Array.isArray(value) &&
+    Object.values(value).every(words =>
+      Array.isArray(words) && words.every(word => typeof word === 'string'),
+    )
+}
+
 function loadAnswerGraph(): AnswerGraphData {
-
-  if (!rawGraph) {
-    throw new Error(
-      'Answer graph is missing.'
-    )
+  if (rawGraph) {
+    try {
+      const data = JSON.parse(rawGraph) as Partial<AnswerGraphData> | null
+      if (data?.version === 1 && isWordGraph(data.trusted) && isWordGraph(data.candidates)) {
+        return { version: 1, trusted: data.trusted, candidates: data.candidates }
+      }
+    } catch {
+      // Unavailable game data is handled by the game screen.
+    }
   }
 
-  const data = JSON.parse(
-    rawGraph
-  ) as AnswerGraphData
-
-  if (
-    data.version !== 1 ||
-    !data.trusted ||
-    !data.candidates
-  ) {
-    throw new Error(
-      'Invalid answer graph format.'
-    )
-  }
-
-  return data
+  return { version: 1, trusted: {}, candidates: {} }
 }
 
 const answerGraph = loadAnswerGraph()
@@ -153,6 +150,16 @@ export function hasTrustedRelation(
   return (
     trustedGraph[first] ?? []
   ).includes(second)
+}
+
+export function isTrustedChain(value: unknown, expectedLength: number): value is string[] {
+  return Array.isArray(value) &&
+    value.length === expectedLength &&
+    value.every(word =>
+      typeof word === 'string' && word.length >= 2 && word.length <= 12 && isValidAnswer(word),
+    ) &&
+    new Set(value).size === value.length &&
+    value.slice(0, -1).every((word, index) => hasTrustedRelation(word, value[index + 1]))
 }
 
 export function hasCandidateRelation(

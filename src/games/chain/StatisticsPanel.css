@@ -1,0 +1,214 @@
+.statistics-dialog {
+  width: min(calc(100% - 2 * var(--dialog-gutter)), 540px);
+  max-height: 88dvh;
+  max-height: min(88dvh, var(--dialog-safe-height));
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text-primary);
+  overscroll-behavior: contain;
+}
+
+.statistics-dialog::backdrop {
+  background: var(--modal-backdrop);
+}
+
+.statistics-dialog :focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.statistics-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) clamp(12px, 4vw, 24px);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.statistics-header h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: clamp(1.125rem, 4vw, 1.45rem);
+  letter-spacing: -0.035em;
+}
+
+.statistics-header svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: var(--soft-lavender);
+}
+
+.statistics-close {
+  min-width: 44px;
+  padding-inline: 0;
+}
+
+.statistics-content {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) clamp(12px, 4vw, 24px) var(--space-4);
+}
+
+.statistics-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.statistics-filter {
+  min-height: 44px;
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: clamp(0.7rem, 3vw, 0.875rem);
+  font-weight: 650;
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.statistics-filter:hover {
+  background: var(--surface-hover);
+}
+
+.statistics-filter[aria-pressed='true'] {
+  background: var(--primary-action);
+  color: var(--primary-action-text);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.statistics-summary,
+.statistics-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.statistics-metric,
+.statistics-detail {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: clamp(8px, 2.5vw, 12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+
+.statistics-metric dt,
+.statistics-detail dt {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.statistics-metric dd,
+.statistics-detail dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.statistics-metric dd {
+  color: var(--soft-lavender);
+  font-size: clamp(1.25rem, 4vw, 1.65rem);
+  line-height: 1.1;
+}
+
+.statistics-section h3 {
+  margin: 0 0 var(--space-2);
+  font-size: 0.925rem;
+}
+
+.statistics-chart {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statistics-chart-row {
+  display: grid;
+  grid-template-columns: minmax(62px, max-content) minmax(0, 1fr) minmax(3ch, max-content);
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.statistics-chart-label {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  color: var(--text-secondary);
+}
+
+.statistics-chart-label svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--heart);
+}
+
+.statistics-chart-track {
+  height: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--border);
+}
+
+.statistics-chart-bar {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary-lavender);
+}
+
+.statistics-chart-count {
+  text-align: end;
+}
+
+.statistics-empty {
+  margin: 0;
+  padding: var(--space-4) var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+@media (min-width: 465px) {
+  .statistics-summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .statistics-dialog button {
+    transition: none;
+  }
+
+  .statistics-dialog button:active {
+    transform: none;
+  }
+}

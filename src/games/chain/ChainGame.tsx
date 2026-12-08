@@ -6,8 +6,11 @@ import {
 } from 'react'
 
 import AnswerReportButton from './AnswerReportButton'
+import ChainHelpDialog from './ChainHelpDialog'
+import GameResult from './GameResult'
+import { DIFFICULTY_LABELS } from './gameResults'
+import './ChainGame.css'
 import FeedbackPanel from './FeedbackPanel'
-import StatisticsPanel from './StatisticsPanel'
 
 import type { AnswerReportInput } from './answerReports'
 import { recordCompletedGame } from './statistics'
@@ -33,6 +36,7 @@ import {
 
 import {
   createSavedGame,
+  isPlayablePuzzle,
   loadSavedGame,
   saveGame,
   loadActiveSlot,
@@ -62,13 +66,19 @@ const dataFiles = import.meta.glob<string>(
   }
 )
 
-const rawData = Object.values(dataFiles)[0]
+function loadPlayablePuzzles(): SessionPuzzle[] {
+  const rawData = Object.values(dataFiles)[0]
+  if (!rawData) return []
 
-const puzzles: SessionPuzzle[] = rawData
-  ? (JSON.parse(rawData) as SessionPuzzle[]).filter(
-      puzzle => puzzle.review_status === 'approved'
-    )
-  : []
+  try {
+    const data: unknown = JSON.parse(rawData)
+    return Array.isArray(data) ? data.filter(isPlayablePuzzle) : []
+  } catch {
+    return []
+  }
+}
+
+const puzzles = loadPlayablePuzzles()
 
 // ==========================================
 // CONFIGURATION
@@ -79,12 +89,6 @@ const KEYBOARD = [
   'ASDFGHJKLŞİ',
   'ZCVBNMÖÇ',
 ]
-
-const DIFFICULTY_LABELS = {
-  easy: 'Kolay',
-  medium: 'Orta',
-  hard: 'Zor',
-}
 
 const HINT_LIMITS = {
   easy: 2,
@@ -213,7 +217,8 @@ function openGameSlot(
 // ==========================================
 
 function initializeGame(
-  available: SessionPuzzle[]
+  available: SessionPuzzle[],
+  openDaily: boolean
 ): GameState {
 
   migrateLegacySave()
@@ -235,7 +240,8 @@ function initializeGame(
       ? activeSlot.difficulty
       : defaultDifficulty
 
-  const mode = activeSlot?.mode ?? loadGameMode()
+  const savedMode = activeSlot?.mode ?? loadGameMode()
+  const mode = openDaily ? 'daily' : savedMode === 'daily' ? 'classic' : savedMode
 
   return openGameSlot(
     available,
@@ -249,27 +255,40 @@ function initializeGame(
 // MAIN GAME
 // ==========================================
 
+type GameMotion = { row: number; round: number } & (
+  | { kind: 'answer' }
+  | { kind: 'wrong'; lostLife?: number }
+  | { kind: 'hint'; letter: number }
+)
+
+interface ChainGameProps {
+  openDaily: boolean
+  externalDialogOpen: boolean
+  onOpenStatistics: (opener: HTMLButtonElement) => void
+  onModeChange: (mode: GameMode) => void
+}
+
 function Game({
   available,
-}: {
-  available: SessionPuzzle[]
-}) {
+  openDaily,
+  externalDialogOpen,
+  onOpenStatistics,
+  onModeChange,
+}: ChainGameProps & { available: SessionPuzzle[] }) {
 
   const [state, setState] = useState<GameState>(
-    () => initializeGame(available)
+    () => initializeGame(available, openDaily)
   )
-
-  const [showStatistics, setShowStatistics] =
-    useState(false)
 
   const [round, setRound] = useState(0)
   const [answerReport, setAnswerReport] =
     useState<AnswerReportInput | null>(null)
 
+  const [showHelp, setShowHelp] = useState(false)
+  const [motion, setMotion] = useState<GameMotion | null>(null)
+  const gameRef = useRef<HTMLElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-
-  const statisticsButtonRef =
-    useRef<HTMLButtonElement>(null)
+  const dialogOpen = externalDialogOpen || showHelp
 
   const { game, history } = state
 
@@ -282,12 +301,12 @@ function Game({
     guess,
     hintsUsed,
     hintLetters,
-    alternativeAnswers,
     message,
     messageType,
   } = game
 
   const isDaily = mode === 'daily'
+  const dailyAvailable = available.some(item => item.difficulty === 'medium')
 
   const dailyDate = isDaily
     ? getDailyPuzzleDate(puzzle)
@@ -409,7 +428,6 @@ function Game({
 
       if (!saveGame(game)) {
         console.warn('Previous daily game could not be saved.')
-        return
       }
 
       if (finished) {
@@ -424,8 +442,6 @@ function Game({
       )
 
       setState(nextState)
-
-      setShowStatistics(false)
 
       setRound(previous => previous + 1)
     }
@@ -462,7 +478,7 @@ function Game({
 
   useEffect(() => {
 
-    if (!finished && !showStatistics) {
+    if (!finished && !dialogOpen) {
 
       inputRef.current?.focus({
         preventScroll: true,
@@ -475,14 +491,14 @@ function Game({
     mode,
     finished,
     round,
-    showStatistics,
+    dialogOpen,
   ])
 
   useEffect(() => {
 
     function handlePageClick(event: MouseEvent) {
 
-      if (finished || showStatistics) return
+      if (finished || dialogOpen) return
 
       const target = event.target
 
@@ -513,31 +529,57 @@ function Game({
       )
     }
 
-  }, [finished, showStatistics])
+  }, [finished, dialogOpen])
 
   // ========================================
-  // STATISTICS PANEL
+  // INTERACTION ANIMATIONS
   // ========================================
 
-  function openStatistics() {
+  useEffect(() => {
+    if (!motion || motion.round !== round || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
-    if (finished) recordCompletedGame(game)
+    const root = gameRef.current
+    const row = root?.querySelector(`[data-row="${motion.row}"]`)
+    const animations: Animation[] = []
 
-    setShowStatistics(true)
-  }
-
-  function closeStatistics() {
-
-    setShowStatistics(false)
-
-    if (finished) {
-      statisticsButtonRef.current?.focus()
+    function animate(element: Element | null | undefined, frames: Keyframe[], duration: number) {
+      if (element) animations.push(element.animate(frames, { duration, easing: 'ease-out' }))
     }
-  }
 
-  // ========================================
-  // MESSAGES
-  // ========================================
+    if (motion.kind === 'hint') {
+      animate(row?.querySelector(`[data-letter="${motion.letter}"]`), [
+        { backgroundColor: 'var(--tile-hint-flash)', color: 'var(--tile-hint-flash-text)' },
+        { backgroundColor: 'var(--tile-active)', color: 'var(--tile-hint-text)' },
+      ], 250)
+    } else if (motion.kind === 'wrong') {
+      animate(row, [0, -3, 3, -2, 0].map(offset => ({ transform: `translateX(${offset}px)` })), 200)
+      if (motion.lostLife !== undefined) {
+        animate(root?.querySelector(`[data-life="${motion.lostLife}"]`), [
+          { opacity: 0.35, transform: 'scale(0.8)' },
+          { opacity: 1, transform: 'scale(1)' },
+        ], 230)
+      }
+    } else {
+      row?.querySelectorAll('.tile').forEach(tile => animate(tile, [
+        { backgroundColor: 'var(--tile-solved-flash)' },
+        { backgroundColor: 'var(--tile-solved)' },
+      ], 220))
+      if (won) {
+        animate(root?.querySelector('.game-result'), [
+          { opacity: 0.5, transform: 'translateY(4px)' },
+          { opacity: 1, transform: 'translateY(0)' },
+        ], 260)
+      }
+    }
+
+    return () => animations.forEach(animation => animation.cancel())
+  }, [motion, round, won])
+
+  useEffect(() => {
+    if (finished && motion?.round === round) {
+      gameRef.current?.querySelector<HTMLElement>('#game-result-title')?.focus()
+    }
+  }, [finished, motion, round])
 
   function notify(
     text: string,
@@ -583,7 +625,7 @@ function Game({
     if (!saveGame(game)) {
 
       notify(
-        'Oyun kaydedilemedi. Tekrar dene.',
+        'Oyun değiştirilemedi. Tekrar dene.',
         'warning'
       )
 
@@ -602,6 +644,7 @@ function Game({
     )
 
     saveGameMode(nextMode)
+    if (nextMode !== mode) onModeChange(nextMode)
     setAnswerReport(null)
 
     setState(nextState)
@@ -643,7 +686,7 @@ function Game({
 
   function updateGuess(value: string) {
 
-    if (finished || showStatistics) return
+    if (finished || dialogOpen) return
 
     const normalized = normalizeWord(value)
 
@@ -689,7 +732,7 @@ function Game({
 
     if (
       finished ||
-      showStatistics ||
+      dialogOpen ||
       hintsRemaining <= 0 ||
       fixedPrefix.length >= currentWord.length
     ) {
@@ -697,6 +740,7 @@ function Game({
     }
 
     setAnswerReport(null)
+    setMotion({ kind: 'hint', row: activeRow, round, letter: hintLetters + 1 })
     updateGame(previous => ({
       ...previous,
       hintsUsed: previous.hintsUsed + 1,
@@ -726,7 +770,7 @@ function Game({
       ),
 
       guess: '',
-      message: text,
+      message: `${text} Bir can kaybettin.`,
       messageType: 'error',
     }))
 
@@ -744,6 +788,7 @@ function Game({
     alternative: boolean
   ) {
 
+    setMotion({ kind: 'answer', row: activeRow, round })
     updateGame(previous => {
 
       const nextRow = previous.activeRow + 1
@@ -762,10 +807,10 @@ function Game({
           (alternative ? 1 : 0),
 
         message: completed
-          ? 'Kelime zincirini tamamladın!'
+          ? 'Zinciri tamamladın!'
           : alternative
-            ? 'Alternatif doğru cevap kabul edildi!'
-            : 'Doğru! Sıradaki kelimeye geç.',
+            ? 'Alternatif cevap kabul edildi.'
+            : 'Doğru! Sıradaki kelime.',
 
         messageType: 'success',
       }
@@ -778,7 +823,7 @@ function Game({
 
   function submitGuess() {
 
-    if (finished || showStatistics) return
+    if (finished || dialogOpen) return
 
     // Prevent submitting an expired daily puzzle.
 
@@ -844,6 +889,16 @@ function Game({
       setAnswerReport(null)
     }
 
+    if (status !== 'correct' && status !== 'alternative') {
+      const losesLife = status === 'repeated_word' || status === 'unknown' || status === 'invalid'
+      setMotion({
+        kind: 'wrong',
+        row: activeRow,
+        round,
+        lostLife: losesLife ? remainingLives - 1 : undefined,
+      })
+    }
+
     switch (status) {
 
       case 'correct':
@@ -865,7 +920,7 @@ function Game({
       case 'dead_end':
 
         notify(
-          'Geçerli bağlantı, ancak zincir tamamlanamıyor. Can kaybetmedin.',
+          'Bağlantı geçerli, ama zincir tamamlanmıyor. Can kaybetmedin.',
           'warning',
           true
         )
@@ -885,7 +940,7 @@ function Game({
       case 'invalid_clue':
 
         notify(
-          'Cevap verilen ipuçlarına uymuyor.',
+          'Tahmin ipucuna uymuyor.',
           'warning'
         )
 
@@ -902,7 +957,7 @@ function Game({
       case 'search_limit':
 
         notify(
-          'Alternatif zincir doğrulanamadı. Can kaybetmedin.',
+          'Bu zincir doğrulanamadı. Can kaybetmedin.',
           'warning',
           true
         )
@@ -912,7 +967,7 @@ function Game({
       case 'unknown':
 
         registerMistake(
-          'Bu bağlantı veritabanımızda bulunamadı.'
+          'Bu bağlantı kabul edilmedi.'
         )
 
         break
@@ -934,132 +989,95 @@ function Game({
   // ========================================
 
   return (
-    <main className="game-container">
-
+    <main className="game-container" ref={gameRef}>
       <header className="game-header">
-
-        <div className="game-title-row">
-
-          <h1>OBCDLE</h1>
-
+        <div className="chain-title">
+          <h1>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m10 13 4-4m-6 2-2 2a3.5 3.5 0 0 0 5 5l2-2m-2-8 2-2a3.5 3.5 0 0 1 5 5l-2 2" />
+            </svg>
+            Kelime Zinciri
+          </h1>
           <button
-            ref={statisticsButtonRef}
-            className="statistics-trigger"
+            className="site-button site-button-ghost"
             type="button"
-            aria-label="İstatistikler"
             aria-haspopup="dialog"
-            title="İstatistikler"
-            onClick={openStatistics}
+            aria-label="Nasıl Oynanır?"
+            title="Nasıl Oynanır?"
+            onClick={() => setShowHelp(true)}
           >
-            <svg
-              width="22"
-              height="22"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M3 3v18h18" />
-              <path d="M8 16v-3" />
-              <path d="M13 16V8" />
-              <path d="M18 16V5" />
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M9.5 9a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1 1-1.1 1.8m0 3h.01" />
             </svg>
           </button>
-
         </div>
 
-        <p>Kelime Zinciri</p>
-
-        {/* GAME MODES */}
-
-        <div
-          className="game-mode-selector"
-          role="group"
-          aria-label="Oyun modu"
-        >
-          {GAME_MODES.map(item => (
-            <button
-              key={item.value}
-              type="button"
-              aria-pressed={mode === item.value}
-              className={
-                mode === item.value
-                  ? 'mode-button mode-active'
-                  : 'mode-button'
-              }
-              onClick={() => {
-                switchGame(
-                  puzzle.difficulty,
-                  item.value
-                )
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        {/* DAILY TITLE OR DIFFICULTY */}
-
-        {isDaily ? (
-
-          <div className="daily-heading">
-            Günün Bulmacası
-            {dailyDate && (
-              <span>
-                #{getDailyNumber(dailyDate)}
-              </span>
-            )}
+        <div className="chain-controls">
+          <div className="game-mode-selector" role="group" aria-label="Oyun modu">
+            {GAME_MODES.map(item => (
+              <button
+                key={item.value}
+                type="button"
+                aria-pressed={mode === item.value}
+                disabled={item.value === 'daily' && !dailyAvailable}
+                className={mode === item.value ? 'mode-button mode-active' : 'mode-button'}
+                onClick={() => switchGame(puzzle.difficulty, item.value)}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
 
-        ) : (
-
-          <select
-            value={puzzle.difficulty}
-            aria-label="Zorluk seviyesi"
-            onChange={event =>
-              switchGame(
-                event.target.value as Difficulty,
-                mode
-              )
-            }
-          >
-            {Object.entries(DIFFICULTY_LABELS).map(
-              ([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              )
-            )}
-          </select>
-
-        )}
-
+          {isDaily ? (
+            <div className="daily-heading">
+              Günün Bulmacası
+              {dailyDate && <span>#{getDailyNumber(dailyDate)}</span>}
+            </div>
+          ) : (
+            <select
+              value={puzzle.difficulty}
+              aria-label="Zorluk seviyesi"
+              onChange={event => switchGame(event.target.value as Difficulty, mode)}
+            >
+              {Object.entries(DIFFICULTY_LABELS).filter(([value]) =>
+                available.some(item => item.difficulty === value),
+              ).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          )}
+        </div>
       </header>
 
-      {/* LIVES */}
-
-      <div
-        className="lives"
-        aria-label={`${remainingLives} can kaldı`}
-      >
-        {Array.from({
-          length: puzzle.mistake_limit,
-        }).map((_, index) => (
-          <span
-            key={index}
-            className={
-              index < remainingLives
-                ? 'heart'
-                : 'heart lost'
-            }
-          >
-            {index < remainingLives ? '❤️' : '🖤'}
-          </span>
-        ))}
+      <div className="game-summary">
+        {finished ? (
+          <GameResult
+            key={`${puzzle.id}-${game.startedAt}-${round}`}
+            game={game}
+            won={won}
+            dailyNumber={dailyDate ? getDailyNumber(dailyDate) : null}
+            onOpenStatistics={onOpenStatistics}
+            onNewGame={isDaily ? undefined : newGame}
+          />
+        ) : (
+          <div className="lives" role="img" aria-label={`${remainingLives} can kaldı`}>
+            {Array.from({ length: puzzle.mistake_limit }, (_, index) => (
+              <svg
+                key={index}
+                data-life={index}
+                className={index < remainingLives ? 'heart' : 'heart lost'}
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 20.5 4.5 13a4.7 4.7 0 0 1 6.6-6.6l.9.9.9-.9a4.7 4.7 0 0 1 6.6 6.6Z" />
+              </svg>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* GUESS FORM */}
@@ -1075,7 +1093,7 @@ function Game({
         <div
           className="board"
           onClick={() => {
-            if (!finished && !showStatistics) {
+            if (!finished && !dialogOpen) {
               inputRef.current?.focus({
                 preventScroll: true,
               })
@@ -1127,65 +1145,45 @@ function Game({
               )
             }
 
+            const rowStatus = solved ? 'Çözüldü' : active ? 'Aktif satır' : lost ? 'Açılan cevap' : 'Bekleyen satır'
+            const marker = solved ? '✓' : active ? '›' : lost ? '–' : null
+
             return (
               <div
                 key={rowIndex}
-                className={
-                  active
-                    ? 'word-row selected-row'
-                    : 'word-row'
-                }
+                data-row={rowIndex}
+                className={active ? 'word-row selected-row' : 'word-row'}
+                role="group"
+                aria-label={`${rowIndex + 1}. kelime, ${rowStatus}`}
               >
-
-                {letters.map((letter, letterIndex) => {
-
-                  let tileClass = 'tile'
-
-                  if (solved) {
-
-                    tileClass += ' correct'
-
-                  } else if (lost) {
-
-                    tileClass += ' revealed-answer'
-
-                  } else if (active) {
-
-                    tileClass += ' active'
-
-                    if (letterIndex === 0) {
-
-                      tileClass += ' clue-tile'
-
-                    } else if (
-                      letterIndex < fixedPrefix.length
-                    ) {
-
-                      tileClass += ' hint-tile'
-
-                    } else if (
-                      letterIndex ===
-                      fixedPrefix.length + guess.length
-                    ) {
-
-                      tileClass += ' cursor-tile'
+                <span className={lost && !solved ? 'row-marker revealed' : 'row-marker'} aria-hidden="true">
+                  {marker}
+                </span>
+                <div className="word-tiles">
+                  {letters.map((letter, letterIndex) => {
+                    let tileClass = 'tile'
+                    if (solved) {
+                      tileClass += ' correct'
+                    } else if (lost) {
+                      tileClass += ' revealed-answer'
+                    } else {
+                      if (active) tileClass += ' active'
+                      if (letterIndex === 0) {
+                        tileClass += ' clue-tile'
+                      } else if (active && letterIndex < fixedPrefix.length) {
+                        tileClass += ' hint-tile'
+                      } else if (active && letterIndex === fixedPrefix.length + guess.length) {
+                        tileClass += ' cursor-tile'
+                      }
                     }
 
-                  } else if (letterIndex === 0) {
-
-                    tileClass += ' clue-tile'
-                  }
-
-                  return (
-                    <div
-                      key={letterIndex}
-                      className={tileClass}
-                    >
-                      {uppercase(letter)}
-                    </div>
-                  )
-                })}
-
+                    return (
+                      <div key={letterIndex} data-letter={letterIndex} className={tileClass}>
+                        {uppercase(letter)}
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
             )
           })}
@@ -1198,7 +1196,9 @@ function Game({
           <input
             ref={inputRef}
             className="board-input"
+            inputMode="none"
             value={guess}
+            disabled={dialogOpen}
             onChange={event =>
               updateGuess(event.target.value)
             }
@@ -1213,39 +1213,41 @@ function Game({
         {/* GAME MESSAGE */}
 
         <p
-          className={`feedback feedback-${messageType}`}
+          className={finished ? 'result-announcement' : `chain-feedback feedback-${messageType}`}
           role="status"
         >
-          {message}
+          {message === 'Oyun kaydedilemedi. Tekrar dene.' ? 'Oyun değiştirilemedi. Tekrar dene.' : message}
         </p>
 
         {answerReport && (
           <AnswerReportButton report={answerReport} />
         )}
 
+        {!finished && (!isDaily || puzzle.difficulty === 'easy') && (
+          <div className="chain-tools">
+            {puzzle.difficulty === 'easy' && (
+              <button
+                type="button"
+                className="site-button site-button-secondary hint-button"
+                onClick={useHint}
+                disabled={hintsRemaining <= 0 || fixedPrefix.length >= currentWord.length}
+              >
+                İpucu al ({hintsRemaining})
+              </button>
+            )}
+            {!isDaily && (
+              <button type="button" className="site-button site-button-ghost new-game-button" onClick={newGame}>
+                Yeni Oyun
+              </button>
+            )}
+          </div>
+        )}
+
         {!finished && (
           <>
-
-            {/* HINTS */}
-
-            {puzzle.difficulty === 'easy' && (
-              <div className="hint-area">
-                <button
-                  type="button"
-                  onClick={useHint}
-                  disabled={
-                    hintsRemaining <= 0 ||
-                    fixedPrefix.length >= currentWord.length
-                  }
-                >
-                  İpucu al ({hintsRemaining})
-                </button>
-              </div>
-            )}
-
             {/* VIRTUAL KEYBOARD */}
 
-            <div className="keyboard">
+            <div className="keyboard" role="group" aria-label="Türkçe klavye">
 
               {KEYBOARD.map(row => (
                 <div
@@ -1273,12 +1275,16 @@ function Game({
 
               <button
                 type="button"
+                className="site-button site-button-secondary"
                 onClick={backspace}
               >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-7-7 7-7Zm4 4 5 6m0-6-5 6" />
+                </svg>
                 Sil
               </button>
 
-              <button type="submit">
+              <button type="submit" className="site-button site-button-primary">
                 Tahmin Et
               </button>
 
@@ -1289,40 +1295,6 @@ function Game({
 
       </form>
 
-      {/* GAME RESULT */}
-
-      {finished && (
-        <div className="game-result">
-
-          <h2>
-            {won ? 'Tebrikler!' : 'Oyun Bitti'}
-          </h2>
-
-          <p>
-            {won
-              ? 'Kelime zincirini tamamladın.'
-              : 'Hata hakkın kalmadı.'}
-          </p>
-
-          <p>
-            {currentSolution.map(uppercase).join(' → ')}
-          </p>
-
-          {hintsUsed > 0 && (
-            <p>
-              Kullanılan ipucu: {hintsUsed}
-            </p>
-          )}
-
-          {alternativeAnswers > 0 && (
-            <p>
-              Alternatif doğru cevap: {alternativeAnswers}
-            </p>
-          )}
-
-        </div>
-      )}
-
       {/* FEEDBACK */}
 
       {finished && (
@@ -1330,18 +1302,6 @@ function Game({
           key={`${puzzle.id}-${game.startedAt}-${round}`}
           puzzle={feedbackPuzzle}
         />
-      )}
-
-      {/* NEW GAME OR DAILY COMPLETION */}
-
-      {!isDaily && (
-        <button
-          className="new-game-button"
-          type="button"
-          onClick={newGame}
-        >
-          Yeni Oyun
-        </button>
       )}
 
       {isDaily && finished && (
@@ -1353,15 +1313,7 @@ function Game({
         </div>
       )}
 
-      {/* STATISTICS */}
-
-      {showStatistics && (
-        <StatisticsPanel onClose={closeStatistics} />
-      )}
-
-      <footer className="game-footer">
-        <p>OBCDLE · Kelime Zinciri · v0.8.5 Alpha</p>
-      </footer>
+      {showHelp && <ChainHelpDialog onClose={() => setShowHelp(false)} />}
 
     </main>
   )
@@ -1371,17 +1323,17 @@ function Game({
 // EXPORT
 // ==========================================
 
-export default function ChainGame() {
+export default function ChainGame(props: ChainGameProps) {
 
-  if (!puzzles.length) {
+  if (!puzzles.length || (props.openDaily && !puzzles.some(puzzle => puzzle.difficulty === 'medium'))) {
 
     return (
       <main className="game-container">
-        <h1>OBCDLE</h1>
+        <h1>Kelime Zinciri</h1>
         <p>Oynanabilir bulmaca bulunamadı.</p>
       </main>
     )
   }
 
-  return <Game available={puzzles} />
+  return <Game available={puzzles} {...props} />
 }

@@ -1,78 +1,40 @@
+import { useEffect, useRef, useState } from 'react'
+import { getStatistics, type ModeFilter, type DifficultyFilter } from './statistics'
+import './StatisticsPanel.css'
 
-import {
-  useEffect,
-  useRef,
-  useState,
-} from 'react'
-
-import {
-  getStatistics,
-  type ModeFilter,
-  type DifficultyFilter,
-} from './statistics'
-
-interface StatisticsPanelProps {
-  onClose: () => void
-}
-
-const MODE_OPTIONS: {
-  value: ModeFilter
-  label: string
-}[] = [
+const MODE_OPTIONS = [
   { value: 'all', label: 'Tümü' },
   { value: 'classic', label: 'Klasik' },
   { value: 'unlimited', label: 'Sınırsız' },
   { value: 'daily', label: 'Günlük' },
-]
+] as const
 
-const DIFFICULTY_OPTIONS: {
-  value: DifficultyFilter
-  label: string
-}[] = [
+const DIFFICULTY_OPTIONS = [
   { value: 'all', label: 'Tümü' },
   { value: 'easy', label: 'Kolay' },
   { value: 'medium', label: 'Orta' },
   { value: 'hard', label: 'Zor' },
-]
+] as const
 
-export default function StatisticsPanel({
-  onClose,
-}: StatisticsPanelProps) {
-
-  const [mode, setMode] =
-    useState<ModeFilter>('all')
-
-  const [difficulty, setDifficulty] =
-    useState<DifficultyFilter>('all')
-
-  const dialogRef =
-    useRef<HTMLDialogElement>(null)
-
-  const statistics = getStatistics(
-    mode,
-    mode === 'daily' ? 'all' : difficulty
-  )
+export default function StatisticsPanel({ onClose }: { onClose: () => void }) {
+  const [mode, setMode] = useState<ModeFilter>('all')
+  const [difficulty, setDifficulty] = useState<DifficultyFilter>('all')
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const statistics = getStatistics(mode, mode === 'daily' ? 'all' : difficulty)
 
   useEffect(() => {
-
     const dialog = dialogRef.current
-
     dialog?.showModal()
-
-    return () => {
-      dialog?.close()
-    }
-
+    return () => dialog?.close()
   }, [])
 
-  const maximumDistribution = Math.max(
-    1,
-    ...Object.values(statistics.lifeDistribution)
-  )
+  const distribution = Object.entries(statistics.lifeDistribution)
+    .sort(([first], [second]) => Number(second) - Number(first))
+  const maximumDistribution = Math.max(1, ...distribution.map(([, count]) => count))
 
   const mainStats = [
-    { value: statistics.played, label: 'Oynanan' },
-    { value: `${statistics.winRate}%`, label: 'Kazanma' },
+    { value: statistics.played, label: 'Oynanan oyun' },
+    { value: `%${statistics.winRate}`, label: 'Kazanma oranı' },
     { value: statistics.currentStreak, label: 'Güncel seri' },
     { value: statistics.bestStreak, label: 'En iyi seri' },
   ]
@@ -85,8 +47,13 @@ export default function StatisticsPanel({
     { label: 'Kullanılan ipucu', value: statistics.totalHints },
     { label: 'Alternatif doğru cevap', value: statistics.totalAlternativeAnswers },
     { label: 'Toplam hata', value: statistics.totalMistakes },
-    { label: 'Galibiyette ortalama can', value: statistics.averageRemainingLives },
+    { label: 'Galibiyette ortalama can', value: statistics.averageRemainingLives.toLocaleString('tr-TR') },
   ]
+
+  function closePanel() {
+    dialogRef.current?.close()
+    onClose()
+  }
 
   return (
     <dialog
@@ -95,45 +62,45 @@ export default function StatisticsPanel({
       aria-labelledby="statistics-title"
       onCancel={event => {
         event.preventDefault()
-        onClose()
+        closePanel()
       }}
       onClick={event => {
-        if (event.target === event.currentTarget) {
-          onClose()
+        if (event.target !== event.currentTarget) return
+
+        const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect()
+        if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+          closePanel()
         }
       }}
     >
-      <section className="statistics-panel">
-
-        <header className="statistics-header">
-          <h2 id="statistics-title">İstatistikler</h2>
-
-          <button
-            className="statistics-close"
-            type="button"
-            onClick={onClose}
-            aria-label="İstatistikleri kapat"
-            autoFocus
-          >
-            ×
-          </button>
-        </header>
-
-        <div
-          className="statistics-filters"
-          role="group"
-          aria-label="Oyun modu filtresi"
+      <header className="statistics-header">
+        <h2 id="statistics-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 4v16h16M8 15v-3m5 3V8m5 7V5" />
+          </svg>
+          İstatistikler
+        </h2>
+        <button
+          className="site-button site-button-ghost statistics-close"
+          type="button"
+          onClick={closePanel}
+          aria-label="İstatistikleri kapat"
+          autoFocus
         >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </header>
+
+      <div className="statistics-content">
+        <div className="statistics-filters" role="group" aria-label="Oyun modu filtresi">
           {MODE_OPTIONS.map(option => (
             <button
               key={option.value}
               type="button"
               aria-pressed={mode === option.value}
-              className={
-                mode === option.value
-                  ? 'statistics-filter active'
-                  : 'statistics-filter'
-              }
+              className="statistics-filter"
               onClick={() => {
                 setMode(option.value)
                 setDifficulty('all')
@@ -145,21 +112,13 @@ export default function StatisticsPanel({
         </div>
 
         {mode !== 'daily' && (
-          <div
-            className="statistics-filters"
-            role="group"
-            aria-label="Zorluk filtresi"
-          >
+          <div className="statistics-filters" role="group" aria-label="Zorluk filtresi">
             {DIFFICULTY_OPTIONS.map(option => (
               <button
                 key={option.value}
                 type="button"
                 aria-pressed={difficulty === option.value}
-                className={
-                  difficulty === option.value
-                    ? 'statistics-filter active'
-                    : 'statistics-filter'
-                }
+                className="statistics-filter"
                 onClick={() => setDifficulty(option.value)}
               >
                 {option.label}
@@ -168,85 +127,53 @@ export default function StatisticsPanel({
           </div>
         )}
 
-        <div className="statistics-summary">
-          {mainStats.map(item => (
-            <div
-              className="statistics-metric"
-              key={item.label}
-            >
-              <strong>{item.value}</strong>
-              <span>{item.label}</span>
-            </div>
-          ))}
-        </div>
-
         {statistics.played === 0 ? (
-          <p className="statistics-empty">
-            Henüz tamamlanmış oyun yok.
-          </p>
+          <p className="statistics-empty" role="status">Henüz tamamlanmış oyun yok.</p>
         ) : (
           <>
-            <section className="statistics-section">
+            <dl className="statistics-summary" aria-label="Oyun istatistikleri">
+              {mainStats.map(({ label, value }) => (
+                <div className="statistics-metric" key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
 
-              <h3>Kalan can dağılımı</h3>
-
-              <div className="statistics-chart">
-                {[6, 5, 4, 3, 2, 1].map(life => {
-
-                  const count =
-                    statistics.lifeDistribution[life] ?? 0
-
-                  const percentage =
-                    (count / maximumDistribution) * 100
-
-                  return (
-                    <div
-                      key={life}
-                      className="statistics-chart-row"
-                    >
-                      <span>{life}</span>
-
-                      <div className="statistics-chart-track">
-                        <div
-                          className={
-                            count > 0
-                              ? 'statistics-chart-bar'
-                              : 'statistics-chart-bar empty'
-                          }
-                          style={{
-                            width: count > 0
-                              ? `${percentage}%`
-                              : '24px',
-                          }}
-                        >
-                          {count}
-                        </div>
-                      </div>
+            <section className="statistics-section" aria-labelledby="statistics-lives-title">
+              <h3 id="statistics-lives-title">Kalan can dağılımı</h3>
+              <ul className="statistics-chart">
+                {distribution.map(([life, count]) => (
+                  <li className="statistics-chart-row" key={life}>
+                    <span className="statistics-chart-label">
+                      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M12 20.5 4.5 13a4.7 4.7 0 0 1 6.6-6.6l.9.9.9-.9a4.7 4.7 0 0 1 6.6 6.6Z" />
+                      </svg>
+                      {life} can
+                    </span>
+                    <div className="statistics-chart-track" aria-hidden="true">
+                      <div className="statistics-chart-bar" style={{ width: `${(count / maximumDistribution) * 100}%` }} />
                     </div>
-                  )
-                })}
-              </div>
+                    <span className="statistics-chart-count">{count}</span>
+                  </li>
+                ))}
+              </ul>
             </section>
 
-            <section className="statistics-section">
-              <h3>Detaylar</h3>
-
-              <div className="statistics-details">
-                {extraStats.map(item => (
-                  <div
-                    className="statistics-detail"
-                    key={item.label}
-                  >
-                    <span>{item.label}</span>
-                    <strong>{item.value}</strong>
+            <section className="statistics-section" aria-labelledby="statistics-detail-title">
+              <h3 id="statistics-detail-title">Detaylar</h3>
+              <dl className="statistics-details">
+                {extraStats.map(({ label, value }) => (
+                  <div className="statistics-detail" key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
                   </div>
                 ))}
-              </div>
+              </dl>
             </section>
           </>
         )}
-
-      </section>
+      </div>
     </dialog>
   )
 }

@@ -1,276 +1,110 @@
-
 import { useState } from 'react'
-
 import {
   loadFeedback,
   saveFeedback,
   relationKey,
   togglePuzzleVote,
   toggleRelationVote,
-  getFeedbackStats,
-  exportFeedback,
+  type Vote,
+  type FeedbackData,
+  type FeedbackPuzzle,
 } from './feedback'
+import './FeedbackPanel.css'
 
-import type {
-  Vote,
-  FeedbackData,
-  FeedbackPuzzle,
-} from './feedback'
+const voteOptions = [
+  { vote: 'like', label: 'Beğendim' },
+  { vote: 'dislike', label: 'Beğenmedim' },
+] as const
 
-interface Props {
-  puzzle: FeedbackPuzzle
+const statusMessages = {
+  saved: 'Teşekkürler!',
+  removed: 'Değerlendirmen geri alındı.',
+  error: 'Oy verilemedi. Tekrar dene.',
 }
 
-export default function FeedbackPanel({
-  puzzle,
-}: Props) {
-
-  const [feedback, setFeedback] = useState(
-    loadFeedback
+function VoteIcon({ vote }: { vote: Vote }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <g transform={vote === 'dislike' ? 'rotate(180 12 12)' : undefined}>
+        <path d="M8 20H5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3m0 9h9a2 2 0 0 0 2-1.6l1.4-6.5a2 2 0 0 0-2-2.4H15v-4A1.5 1.5 0 0 0 13.5 4L8 11m0 9v-9" />
+      </g>
+    </svg>
   )
+}
 
-  const [expanded, setExpanded] = useState(false)
+export default function FeedbackPanel({ puzzle }: { puzzle: FeedbackPuzzle }) {
+  const [feedback, setFeedback] = useState(loadFeedback)
+  const [status, setStatus] = useState<keyof typeof statusMessages | null>(null)
+  const puzzleVote = feedback.puzzleVotes[puzzle.id]?.vote
 
-  const [message, setMessage] = useState('')
-
-  const puzzleVote =
-    feedback.puzzleVotes[puzzle.id]?.vote
-
-  const stats = getFeedbackStats(feedback)
-
-  function updateFeedback(
-    next: FeedbackData
-  ) {
+  function updateFeedback(next: FeedbackData, removed: boolean) {
+    if (!saveFeedback(next)) {
+      setStatus('error')
+      return
+    }
 
     setFeedback(next)
-
-    const saved = saveFeedback(next)
-
-    setMessage(
-      saved
-        ? 'Değerlendirmen kaydedildi.'
-        : 'Tarayıcıya kaydedilemedi. JSON olarak dışarı aktarabilirsin.'
-    )
-  }
-
-  function votePuzzle(vote: Vote) {
-
-    updateFeedback(
-      togglePuzzleVote(
-        feedback,
-        puzzle,
-        vote
-      )
-    )
-  }
-
-  function voteRelation(
-    first: string,
-    second: string,
-    vote: Vote
-  ) {
-
-    updateFeedback(
-      toggleRelationVote(
-        feedback,
-        first,
-        second,
-        vote
-      )
-    )
+    setStatus(removed ? 'removed' : 'saved')
   }
 
   return (
-
-    <section className="feedback-panel">
-
-      <h3>Bu bulmacayı beğendin mi?</h3>
-
-      <p className="rating-description">
-        Değerlendirmelerin oyun kalitesini
-        geliştirmemize yardımcı olur.
-      </p>
-
-      <div className="puzzle-rating">
-
-        <button
-          type="button"
-          className={
-            `vote-button like-button ${
-              puzzleVote === 'like'
-                ? 'selected'
-                : ''
-            }`
-          }
-          aria-pressed={puzzleVote === 'like'}
-          onClick={() => votePuzzle('like')}
-        >
-          👍 Beğendim
-        </button>
-
-        <button
-          type="button"
-          className={
-            `vote-button dislike-button ${
-              puzzleVote === 'dislike'
-                ? 'selected'
-                : ''
-            }`
-          }
-          aria-pressed={puzzleVote === 'dislike'}
-          onClick={() => votePuzzle('dislike')}
-        >
-          👎 Beğenmedim
-        </button>
-
+    <section className="feedback-panel" aria-labelledby="puzzle-feedback-title">
+      <h3 id="puzzle-feedback-title">Bu bulmaca nasıldı?</h3>
+      <div className="puzzle-rating" role="group" aria-label="Bulmaca değerlendirmesi">
+        {voteOptions.map(({ vote, label }) => (
+          <button
+            key={vote}
+            type="button"
+            className={`vote-button ${vote}-button`}
+            aria-pressed={puzzleVote === vote}
+            onClick={() => updateFeedback(togglePuzzleVote(feedback, puzzle, vote), puzzleVote === vote)}
+          >
+            <VoteIcon vote={vote} />
+            <span>{label}</span>
+            {puzzleVote === vote && <span className="vote-check" aria-hidden="true">✓</span>}
+          </button>
+        ))}
       </div>
 
-      <button
-        type="button"
-        className="relation-toggle"
-        aria-expanded={expanded}
-        onClick={() =>
-          setExpanded(previous => !previous)
-        }
-      >
-        {expanded
-          ? 'Bağlantıları gizle ▲'
-          : 'Bağlantıları ayrı ayrı değerlendir ▼'}
-      </button>
+      <details className="relation-ratings">
+        <summary>Bağlantıları değerlendir</summary>
+        <ul>
+          {puzzle.solution.slice(0, -1).map((first, index) => {
+            const second = puzzle.solution[index + 1]
+            const key = relationKey(first, second)
+            const currentVote = feedback.relationVotes[key]?.vote
 
-      {expanded && (
-
-        <div className="relation-ratings">
-
-          {puzzle.solution
-            .slice(0, -1)
-            .map((first, index) => {
-
-              const second =
-                puzzle.solution[index + 1]
-
-              const key = relationKey(
-                first,
-                second
-              )
-
-              const currentVote =
-                feedback.relationVotes[key]?.vote
-
-              return (
-
-                <div
-                  className="relation-rating-row"
-                  key={key}
-                >
-
-                  <span className="relation-label">
-
-                    {first.toLocaleUpperCase(
-                      'tr-TR'
-                    )}
-
-                    <span className="relation-arrow">
-                      →
-                    </span>
-
-                    {second.toLocaleUpperCase(
-                      'tr-TR'
-                    )}
-
-                  </span>
-
-                  <div className="relation-vote-actions">
-
+            return (
+              <li key={index} className="relation-rating-row">
+                <span className="relation-label">
+                  <span>{first.toLocaleUpperCase('tr-TR')}</span>
+                  <span className="relation-arrow" aria-hidden="true">→</span>
+                  <span>{second.toLocaleUpperCase('tr-TR')}</span>
+                </span>
+                <div className="relation-vote-actions" role="group" aria-label={`${first} ve ${second} bağlantısı`}>
+                  {voteOptions.map(({ vote, label }) => (
                     <button
+                      key={vote}
                       type="button"
-                      className={
-                        `vote-button small-vote like-button ${
-                          currentVote === 'like'
-                            ? 'selected'
-                            : ''
-                        }`
-                      }
-                      aria-label={`${first} ${second} bağlantısını beğen`}
-                      aria-pressed={
-                        currentVote === 'like'
-                      }
-                      onClick={() =>
-                        voteRelation(
-                          first,
-                          second,
-                          'like'
-                        )
-                      }
+                      className={`vote-button small-vote ${vote}-button`}
+                      aria-label={label}
+                      aria-pressed={currentVote === vote}
+                      onClick={() => updateFeedback(toggleRelationVote(feedback, first, second, vote), currentVote === vote)}
                     >
-                      👍
+                      <VoteIcon vote={vote} />
+                      {currentVote === vote && <span className="vote-check" aria-hidden="true">✓</span>}
                     </button>
-
-                    <button
-                      type="button"
-                      className={
-                        `vote-button small-vote dislike-button ${
-                          currentVote === 'dislike'
-                            ? 'selected'
-                            : ''
-                        }`
-                      }
-                      aria-label={`${first} ${second} bağlantısını beğenme`}
-                      aria-pressed={
-                        currentVote === 'dislike'
-                      }
-                      onClick={() =>
-                        voteRelation(
-                          first,
-                          second,
-                          'dislike'
-                        )
-                      }
-                    >
-                      👎
-                    </button>
-
-                  </div>
-
+                  ))}
                 </div>
-              )
-            })}
+              </li>
+            )
+          })}
+        </ul>
+      </details>
 
-        </div>
-      )}
-
-      {message && (
-
-        <p
-          className="feedback-status"
-          aria-live="polite"
-        >
-          {message}
-        </p>
-      )}
-
-      <div className="feedback-summary">
-
-        <div>
-          <span>Beğenilen bulmaca</span>
-          <strong>{stats.likedPuzzles}</strong>
-        </div>
-
-        <div>
-          <span>Beğenilen bağlantı</span>
-          <strong>{stats.likedRelations}</strong>
-        </div>
-
-      </div>
-
-      <button
-        type="button"
-        className="export-feedback-button"
-        onClick={() => exportFeedback(feedback)}
-      >
-        Geri bildirimleri dışarı aktar
-      </button>
-
+      <p className={status === 'error' ? 'feedback-status error' : 'feedback-status'} role="status">
+        {status && statusMessages[status]}
+      </p>
     </section>
   )
 }

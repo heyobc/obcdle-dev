@@ -56,7 +56,20 @@ export function loadHistory(): GameHistory {
       return emptyHistory()
     }
 
-    return data
+    return {
+      version: 1,
+      recent: data.recent.filter(entry =>
+        entry && typeof entry.id === 'string' &&
+        ['easy', 'medium', 'hard'].includes(entry.difficulty) &&
+        Array.isArray(entry.solution) && entry.solution.length > 0 &&
+        entry.solution.every(word => typeof word === 'string'),
+      ),
+      usedIds: {
+        easy: data.usedIds.easy.filter(id => typeof id === 'string'),
+        medium: data.usedIds.medium.filter(id => typeof id === 'string'),
+        hard: data.usedIds.hard.filter(id => typeof id === 'string'),
+      },
+    }
   } catch {
     return emptyHistory()
   }

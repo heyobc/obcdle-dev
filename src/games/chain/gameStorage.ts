@@ -2,7 +2,7 @@
 import {
   createClues,
   matchesClue,
-  hasTrustedRelation,
+  isTrustedChain,
   type Difficulty,
 } from './answerEngine'
 
@@ -131,34 +131,15 @@ function validInteger(
   )
 }
 
-function validChain(
-  chain: unknown,
-  expectedLength: number
-): chain is string[] {
+export function isPlayablePuzzle(value: unknown): value is SessionPuzzle {
+  if (!value || typeof value !== 'object') return false
 
-  if (!Array.isArray(chain)) return false
-
-  if (chain.length !== expectedLength) return false
-
-  if (
-    !chain.every(word =>
-      typeof word === 'string' &&
-      WORD_PATTERN.test(word) &&
-      word.length >= 2 &&
-      word.length <= 12
-    )
-  ) {
-    return false
-  }
-
-  if (new Set(chain).size !== chain.length) {
-    return false
-  }
-
-  return chain.slice(0, -1).every(
-    (word, index) =>
-      hasTrustedRelation(word, chain[index + 1])
-  )
+  const puzzle = value as SessionPuzzle
+  return typeof puzzle.id === 'string' &&
+    puzzle.review_status === 'approved' &&
+    DIFFICULTIES.includes(puzzle.difficulty) &&
+    validInteger(puzzle.mistake_limit, 1, 20) &&
+    isTrustedChain(puzzle.solution, CHAIN_LENGTHS[puzzle.difficulty])
 }
 
 export function validateSavedGame(
@@ -176,11 +157,7 @@ export function validateSavedGame(
   const puzzle = game.puzzle
 
   if (
-    !puzzle ||
-    typeof puzzle.id !== 'string' ||
-    puzzle.review_status !== 'approved' ||
-    !DIFFICULTIES.includes(puzzle.difficulty) ||
-    !MODES.includes(game.mode)
+    !isPlayablePuzzle(puzzle) || !MODES.includes(game.mode)
   ) {
     return false
   }
@@ -221,16 +198,7 @@ export function validateSavedGame(
   const totalWords = CHAIN_LENGTHS[difficulty]
   const hintLimit = HINT_LIMITS[difficulty]
 
-  if (!validInteger(puzzle.mistake_limit, 1, 20)) {
-    return false
-  }
-
-  if (
-    !validChain(puzzle.solution, totalWords) ||
-    !validChain(game.currentSolution, totalWords)
-  ) {
-    return false
-  }
+  if (!isTrustedChain(game.currentSolution, totalWords)) return false
 
   if (puzzle.solution[0] !== game.currentSolution[0]) {
     return false
@@ -461,7 +429,10 @@ export function migrateLegacySave(): boolean {
     const mode = data.mode
     const difficulty = data.puzzle.difficulty
 
-    if (!loadSavedGame(mode, difficulty)) {
+    const date = mode === 'daily' ? getDailyPuzzleDate(data.puzzle) : undefined
+    if (date === null) return false
+
+    if (!loadSavedGame(mode, difficulty, date)) {
 
       if (!saveGame(data)) return false
     }

@@ -48,17 +48,23 @@ export function loadFeedback(): FeedbackData {
       return emptyFeedback()
     }
 
-    const data = JSON.parse(raw) as FeedbackData
+    const data = JSON.parse(raw) as Partial<FeedbackData> | null
+    if (data?.version !== 1) return emptyFeedback()
 
-    if (
-      data.version !== 1 ||
-      !data.puzzleVotes ||
-      !data.relationVotes
-    ) {
-      return emptyFeedback()
-    }
+    const puzzleVotes = Object.fromEntries(
+      Object.entries(data.puzzleVotes ?? {}).filter(([, item]) =>
+        item && (item.vote === 'like' || item.vote === 'dislike') &&
+        Array.isArray(item.solution) && item.solution.every(word => typeof word === 'string'),
+      ),
+    )
+    const relationVotes = Object.fromEntries(
+      Object.entries(data.relationVotes ?? {}).filter(([, item]) =>
+        item && (item.vote === 'like' || item.vote === 'dislike') &&
+        typeof item.first === 'string' && typeof item.second === 'string',
+      ),
+    )
 
-    return data
+    return { version: 1, puzzleVotes, relationVotes }
   } catch {
     return emptyFeedback()
   }
