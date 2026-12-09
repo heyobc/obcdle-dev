@@ -1,3 +1,4 @@
+import { isOriginal, isPlaytest } from './playtest'
 
 export type Difficulty =
   | 'easy'
@@ -47,7 +48,10 @@ const graphFiles = import.meta.glob<string>(
   }
 )
 
-const rawGraph = Object.values(graphFiles)[0]
+const productionGraphFiles = import.meta.glob<string>(
+  '../../../data/processed/answer_graph.json',
+  { eager: true, query: '?raw', import: 'default' },
+)
 
 function isWordGraph(value: unknown): value is WordGraph {
   return !!value && typeof value === 'object' && !Array.isArray(value) &&
@@ -56,7 +60,7 @@ function isWordGraph(value: unknown): value is WordGraph {
     )
 }
 
-function loadAnswerGraph(): AnswerGraphData {
+function loadAnswerGraph(rawGraph: string | undefined): AnswerGraphData {
   if (rawGraph) {
     try {
       const data = JSON.parse(rawGraph) as Partial<AnswerGraphData> | null
@@ -71,7 +75,8 @@ function loadAnswerGraph(): AnswerGraphData {
   return { version: 1, trusted: {}, candidates: {} }
 }
 
-const answerGraph = loadAnswerGraph()
+const answerGraph = loadAnswerGraph(Object.values(graphFiles)[0])
+const dailyGraph = isPlaytest && !isOriginal ? loadAnswerGraph(Object.values(productionGraphFiles)[0]) : answerGraph
 
 const trustedGraph = answerGraph.trusted
 const candidateGraph = answerGraph.candidates
@@ -152,14 +157,15 @@ export function hasTrustedRelation(
   ).includes(second)
 }
 
-export function isTrustedChain(value: unknown, expectedLength: number): value is string[] {
+export function isTrustedChain(value: unknown, expectedLength: number, daily = false): value is string[] {
+  const graph = daily ? dailyGraph.trusted : trustedGraph
   return Array.isArray(value) &&
     value.length === expectedLength &&
     value.every(word =>
       typeof word === 'string' && word.length >= 2 && word.length <= 12 && isValidAnswer(word),
     ) &&
     new Set(value).size === value.length &&
-    value.slice(0, -1).every((word, index) => hasTrustedRelation(word, value[index + 1]))
+    value.slice(0, -1).every((word, index) => graph[word]?.includes(value[index + 1]))
 }
 
 export function hasCandidateRelation(
@@ -268,6 +274,7 @@ interface EvaluateAnswerOptions {
   clues: WordClue[]
 
   fixedPrefix: string
+  daily?: boolean
 }
 
 export function evaluateAnswer({
@@ -276,6 +283,7 @@ export function evaluateAnswer({
   currentSolution,
   clues,
   fixedPrefix,
+  daily = false,
 }: EvaluateAnswerOptions): AnswerResult {
 
   const word = normalizeAnswer(answer)
@@ -322,37 +330,17 @@ export function evaluateAnswer({
     }
   }
 
-  // Original or current expected answer.
+  const previousWord = solvedWords[solvedWords.length - 1]
+  const graph = daily ? dailyGraph : answerGraph
+  const trusted = graph.trusted[previousWord]?.includes(word)
 
-  if (
-    word === currentSolution[activeRow]
-  ) {
-
-    return {
-      status: 'correct',
-      solution: [...currentSolution],
-    }
+  // A stale experimental solution must not bypass the reviewed graph.
+  if (word === currentSolution[activeRow] && (!isPlaytest || (daily && !isOriginal) || trusted)) {
+    return { status: 'correct', solution: [...currentSolution] }
   }
 
-  const previousWord = solvedWords[
-    solvedWords.length - 1
-  ]
-
-  // Check the alternative relation.
-
-  if (
-    !hasTrustedRelation(
-      previousWord,
-      word
-    )
-  ) {
-
-    if (
-      hasCandidateRelation(
-        previousWord,
-        word
-      )
-    ) {
+  if (!trusted) {
+    if (graph.candidates[previousWord]?.includes(word)) {
 
       return {
         status: 'unverified',
@@ -375,7 +363,8 @@ export function evaluateAnswer({
 
   const continuation = findContinuation(
     prefix,
-    clues
+    clues,
+    graph.trusted
   )
 
   if (continuation.path) {

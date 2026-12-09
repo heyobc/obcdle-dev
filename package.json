@@ -5,12 +5,18 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:playtest": "vite --mode playtest",
+    "dev:original": "vite --mode original",
     "build": "tsc -b && vite build",
+    "build:pages": "python scripts/validate_release_data.py --mode release --root release/pages --pages-rc3 && tsc -b && vite build --mode pages",
     "lint": "eslint .",
-    "test": "node --test tests/chain-regression.test.mjs",
+    "test": "python -m unittest discover -s tests -p test_validate_release_data.py && node --test tests/chain-regression.test.mjs tests/feedback-sync.test.mjs tests/chain-playtest.test.mjs tests/puzzle-diversity.test.mjs tests/original-playtest.test.mjs tests/octordle.test.mjs",
+    "validate:data": "python scripts/validate_release_data.py --mode development",
+    "validate:release": "python scripts/validate_release_data.py --mode release",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

@@ -67,10 +67,13 @@ export default function HomePage({ welcome }: { welcome: WelcomeMessage }) {
                 <rect x="14" y="14" width="6" height="6" rx="1" />
               </svg>
             </div>
-            <span className="catalog-status">Yakında</span>
+            {!import.meta.env.DEV && <span className="catalog-status">Yakında</span>}
           </div>
-          <h2>Octordle</h2>
+          <h2>Sekizle</h2>
           <p>Sekiz kelime, tek mücadele.</p>
+          {import.meta.env.DEV && (
+            <a className="site-button site-button-secondary" href="#/octordle">Oynamaya Başla <span aria-hidden="true">→</span></a>
+          )}
         </article>
       </section>
     </main>

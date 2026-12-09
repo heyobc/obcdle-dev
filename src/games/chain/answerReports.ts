@@ -1,3 +1,4 @@
+import { chainStorageKey } from './playtest'
 
 import type { Difficulty } from './answerEngine'
 import type { GameMode } from './gameSession'
@@ -38,7 +39,7 @@ export type ReportResult =
   | 'storage_error'
 
 const STORAGE_KEY =
-  'obcdle_chain_answer_reports_v1'
+  chainStorageKey('obcdle_chain_answer_reports_v1')
 
 const WORD_PATTERN =
   /^[abcçdefgğhıijklmnoöprsştuüvyz]+$/

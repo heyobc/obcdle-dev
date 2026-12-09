@@ -1,0 +1,310 @@
+{
+  "sources": [
+    {
+      "id": "hunspell-tdd",
+      "url": "https://github.com/tdd-ai/hunspell-tr",
+      "version": "7302eca5f3652fe7ae3d3ec06c44697c97342b4e",
+      "policy": "research",
+      "files": [
+        {
+          "name": "tdd.dic",
+          "url": "https://raw.githubusercontent.com/tdd-ai/hunspell-tr/7302eca5f3652fe7ae3d3ec06c44697c97342b4e/tr_TR.dic",
+          "sha256": "48e5352c5770956b24f355265aef7649b25bcb4d933c0b254ea8b419c241f4bd",
+          "bytes": 36136702
+        },
+        {
+          "name": "tdd.aff",
+          "url": "https://raw.githubusercontent.com/tdd-ai/hunspell-tr/7302eca5f3652fe7ae3d3ec06c44697c97342b4e/tr_TR.aff",
+          "sha256": "a04a227b2ee45574000b876a1afa982e3436d49ebb97a7a796ddc5ec0cc8191b",
+          "bytes": 2283891
+        },
+        {
+          "name": "tdd-LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/tdd-ai/hunspell-tr/7302eca5f3652fe7ae3d3ec06c44697c97342b4e/LICENSE",
+          "sha256": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04",
+          "bytes": 16726
+        },
+        {
+          "name": "tdd-README.md",
+          "url": "https://raw.githubusercontent.com/tdd-ai/hunspell-tr/7302eca5f3652fe7ae3d3ec06c44697c97342b4e/README.md",
+          "sha256": "c7c50cafda4f93565ec935c26c255848a101d1edcb5416525e939fe254e35fba",
+          "bytes": 2738
+        }
+      ],
+      "downloaded_at": "2026-12-10",
+      "data_license": "MPL-2.0 upstream package; corpus-level rights pending",
+      "software_license": "Hunspell engine separate MPL/GPL/LGPL options",
+      "origin": "TDD dictionaries and Turkish corpora",
+      "rights_note": "Keep MPL notices and verify upstream origin; no OBCDLE release",
+      "distribution": "pending_review"
+    },
+    {
+      "id": "hunspell-lo",
+      "url": "https://github.com/LibreOffice/dictionaries",
+      "version": "79195b017e6d70151337856c59e7d13d311d6630",
+      "policy": "research",
+      "files": [
+        {
+          "name": "lo.dic",
+          "url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/tr_TR/tr_TR.dic",
+          "sha256": "48e5352c5770956b24f355265aef7649b25bcb4d933c0b254ea8b419c241f4bd",
+          "bytes": 36136702
+        },
+        {
+          "name": "lo.aff",
+          "url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/tr_TR/tr_TR.aff",
+          "sha256": "a04a227b2ee45574000b876a1afa982e3436d49ebb97a7a796ddc5ec0cc8191b",
+          "bytes": 2283891
+        },
+        {
+          "name": "lo-LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/tr_TR/LICENSE",
+          "sha256": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04",
+          "bytes": 16726
+        },
+        {
+          "name": "lo-README.txt",
+          "url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/tr_TR/README.txt",
+          "sha256": "18750c09a1e666a6d34854b92dfdc0353c3bfe39008b412d539f52821ecdbdec",
+          "bytes": 367
+        }
+      ],
+      "downloaded_at": "2026-12-10",
+      "data_license": "MPL-2.0 package README",
+      "software_license": "LibreOffice software licenses separate",
+      "origin": "Byte-identical TDD package",
+      "rights_note": "Same TDD family; no independent attestation",
+      "distribution": "pending_review"
+    },
+    {
+      "id": "zemberek",
+      "url": "https://github.com/ahmetaa/zemberek-nlp",
+      "version": "a66acd3b095e71ea91598992f5501094661900bc",
+      "policy": "research",
+      "files": [
+        {
+          "name": "zemberek-master.dict",
+          "url": "https://raw.githubusercontent.com/ahmetaa/zemberek-nlp/a66acd3b095e71ea91598992f5501094661900bc/morphology/src/main/resources/tr/master-dictionary.dict",
+          "sha256": "46ccc1a98a880cba8ecafc7f1074831d416e401e7701fdc6bae83b3bf513eb3b",
+          "bytes": 377537
+        },
+        {
+          "name": "zemberek-non-tdk.dict",
+          "url": "https://raw.githubusercontent.com/ahmetaa/zemberek-nlp/a66acd3b095e71ea91598992f5501094661900bc/morphology/src/main/resources/tr/non-tdk.dict",
+          "sha256": "8682678797d9f4d782023b9b2fb63f1035ed46813c6fda2ff4488bf9995b3ecc",
+          "bytes": 92252
+        },
+        {
+          "name": "zemberek-LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/ahmetaa/zemberek-nlp/a66acd3b095e71ea91598992f5501094661900bc/LICENSE",
+          "sha256": "c55ac4a942b0e8dc83833680e4afefc5b0ef8a5bc0d17e1addb3c98e235ea07a",
+          "bytes": 572
+        }
+      ],
+      "downloaded_at": "2026-12-10",
+      "data_license": null,
+      "software_license": "Apache-2.0 repository",
+      "origin": "Zemberek bundled master and non-TDK dictionaries",
+      "rights_note": "Separate dictionary rights not established",
+      "distribution": "pending_review"
+    },
+    {
+      "id": "wiki-wordlist",
+      "url": "https://github.com/csariyildiz/turkish-wordlist",
+      "version": "042c406ebc1536ecbc6eb8c17fb22c0fe3a6507f",
+      "policy": "research",
+      "files": [
+        {
+          "name": "wiki-wordlist.zip",
+          "url": "https://raw.githubusercontent.com/csariyildiz/turkish-wordlist/042c406ebc1536ecbc6eb8c17fb22c0fe3a6507f/tr_wordlist.zip",
+          "sha256": "763f682854802fcd5fcfdf132a408444e3aca69842e7ae32bcff7924acd19300",
+          "bytes": 14578315
+        },
+        {
+          "name": "wiki-wordlist-LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/csariyildiz/turkish-wordlist/042c406ebc1536ecbc6eb8c17fb22c0fe3a6507f/LICENSE",
+          "sha256": "ac8e21bcec6d620b1cbfc771c69e0d304692ca5e1ee71571ce29d77624f4a8c3",
+          "bytes": 1079
+        },
+        {
+          "name": "wiki-wordlist-README.md",
+          "url": "https://raw.githubusercontent.com/csariyildiz/turkish-wordlist/042c406ebc1536ecbc6eb8c17fb22c0fe3a6507f/README.md",
+          "sha256": "d1569d1e7421a7ec87dcec0550ef93c69c2939f8f4612aa4338b1c1c42a0b097",
+          "bytes": 1417
+        }
+      ],
+      "downloaded_at": "2026-12-10",
+      "data_license": null,
+      "software_license": "MIT repository notice",
+      "origin": "Turkish Wikipedia article token extraction",
+      "rights_note": "Underlying attribution and adaptation rights pending; research only",
+      "distribution": "pending_review"
+    },
+    {
+      "id": "morph",
+      "url": "https://github.com/turkish-nlp-suite/turkish-morph-lexicon",
+      "version": "680cbe5b56ba98c875408d8af4214c056b567297",
+      "policy": "conditional-mit",
+      "files": [
+        {
+          "name": "morph-noun.txt",
+          "url": "https://raw.githubusercontent.com/turkish-nlp-suite/turkish-morph-lexicon/680cbe5b56ba98c875408d8af4214c056b567297/lemmas/noun/noun_roots.txt",
+          "sha256": "a97d940f04c2225f71f71891ba97e32944477c6fc4246d6f8b4cb6911c1d9374",
+          "bytes": 892240
+        },
+        {
+          "name": "morph-verb.txt",
+          "url": "https://raw.githubusercontent.com/turkish-nlp-suite/turkish-morph-lexicon/680cbe5b56ba98c875408d8af4214c056b567297/lemmas/verb/verb_roots.txt",
+          "sha256": "74129397e5ddfffd9802903943fcc7c552c54b4c56980203bf30453e2c15bbd0",
+          "bytes": 88930
+        },
+        {
+          "name": "morph-adj.txt",
+          "url": "https://raw.githubusercontent.com/turkish-nlp-suite/turkish-morph-lexicon/680cbe5b56ba98c875408d8af4214c056b567297/lemmas/adjective/adj_roots.txt",
+          "sha256": "4691149031858cbc623a312777d8c432a60fb03976a9e63e9982ad557391c9a6",
+          "bytes": 239568
+        },
+        {
+          "name": "morph-proper.txt",
+          "url": "https://raw.githubusercontent.com/turkish-nlp-suite/turkish-morph-lexicon/680cbe5b56ba98c875408d8af4214c056b567297/lemmas/proper_noun/proper_noun_roots.txt",
+          "sha256": "ab2775e816be6f14e6f25c8c20e403cf0c9e3686dc2bce1e44b5fcee79c5a61e",
+          "bytes": 199556
+        },
+        {
+          "name": "morph-adverbs.txt",
+          "url": "https://raw.githubusercontent.com/turkish-nlp-suite/turkish-morph-lexicon/680cbe5b56ba98c875408d8af4214c056b567297/analyses/adverb/adverbs.txt",
+          "sha256": "cb3605872c9fb1424d614480a40a7f755e7f8850978d42674af5d6989e79e09c",
+          "bytes": 36832
+        },
+        {
+          "name": "morph-README.md",
+          "url": "https://raw.githubusercontent.com/turkish-nlp-suite/turkish-morph-lexicon/680cbe5b56ba98c875408d8af4214c056b567297/README.md",
+          "sha256": "b9b5477b91e0c2abac2a71406a3678ce4d32bd4c4c8f211867806cb4250380e7",
+          "bytes": 551
+        },
+        {
+          "name": "morph-LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/turkish-nlp-suite/turkish-morph-lexicon/680cbe5b56ba98c875408d8af4214c056b567297/LICENSE",
+          "sha256": "e556a9bddf0ee31494644acf18a8e20b046679e9b3877dfc8de81f46ab09c453",
+          "bytes": 1074
+        }
+      ],
+      "downloaded_at": "2026-12-10",
+      "data_license": "MIT as explicitly stated in data README",
+      "software_license": "MIT repository",
+      "origin": "Turkish NLP Suite morphological lexicon",
+      "rights_note": "Keep copyright and MIT text; underlying lemma origin and game review pending",
+      "distribution": "pending_review"
+    },
+    {
+      "id": "shiberu",
+      "url": "https://shiberu.app/turkish-frequency-list",
+      "version": "2026",
+      "policy": "conditional-cc-by-sa",
+      "files": [
+        {
+          "name": "tr-frequency-2026.tsv.gz",
+          "url": "https://shiberu.app/data/frequency/tr-frequency-2026.tsv.gz",
+          "sha256": "d513abaaab78c251f362c706a956eb02fa528ce407179af74575f6bb5a207ef6",
+          "bytes": 623101
+        },
+        {
+          "name": "tr-frequency-2026-README.txt",
+          "url": "https://shiberu.app/data/frequency/tr-frequency-2026-README.txt",
+          "sha256": "6ffb0a8713c6994f2f450d64002e3ae9115b408e859bcda6f2eae19deb578e08",
+          "bytes": 4829
+        },
+        {
+          "name": "LICENSE-CC-BY-SA-4.0.txt",
+          "url": "https://shiberu.app/data/frequency/LICENSE-CC-BY-SA-4.0.txt",
+          "sha256": "28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5",
+          "bytes": 20138
+        }
+      ],
+      "downloaded_at": "2026-12-10",
+      "data_license": "CC BY-SA 4.0",
+      "software_license": "Analyser software not distributed in TSV",
+      "origin": "Publisher mixed corpora and lemma rules",
+      "rights_note": "Commercial use with attribution and ShareAlike; keep source credits",
+      "distribution": "pending_review"
+    },
+    {
+      "id": "kaikki",
+      "url": "https://kaikki.org/trwiktionary/rawdata.html",
+      "version": "trwiktionary 2026-10-02; extracted 2026-11-03",
+      "policy": "conditional-cc-by-sa",
+      "files": [
+        {
+          "name": "kaikki.jsonl.gz",
+          "url": "https://kaikki.org/trwiktionary/raw-wiktextract-data.jsonl.gz",
+          "sha256": "8404795fcb0e7a675e64bdfa4b157a896f537678b9202329cbfa4d811352be65",
+          "bytes": 45899849
+        }
+      ],
+      "downloaded_at": "2026-12-10",
+      "data_license": "Wikimedia text generally CC BY-SA 4.0; imported material may differ",
+      "software_license": "Wiktextract tool identity in extraction metadata",
+      "origin": "Turkish Wiktionary raw extraction",
+      "rights_note": "Per-entry attribution and ShareAlike; no mixed export",
+      "distribution": "pending_review"
+    },
+    {
+      "id": "ud-boun",
+      "url": "https://github.com/UniversalDependencies/UD_Turkish-BOUN",
+      "version": "09521f40c90904df85524b8e0b43afba6e4c7823",
+      "policy": "conditional-cc-by-sa",
+      "files": [
+        {
+          "name": "boun-train.conllu",
+          "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Turkish-BOUN/09521f40c90904df85524b8e0b43afba6e4c7823/tr_boun-ud-train.conllu",
+          "sha256": "ae54aef82e69cb7ccc54703a07e2ebcde66c2e4453a5debfac1eb78dfed60e9f",
+          "bytes": 7975961
+        },
+        {
+          "name": "boun-dev.conllu",
+          "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Turkish-BOUN/09521f40c90904df85524b8e0b43afba6e4c7823/tr_boun-ud-dev.conllu",
+          "sha256": "b3531bb26337b3ef258796e6948d2c3469e71704613b9373cd87f341409e2d8d",
+          "bytes": 977609
+        },
+        {
+          "name": "boun-test.conllu",
+          "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Turkish-BOUN/09521f40c90904df85524b8e0b43afba6e4c7823/tr_boun-ud-test.conllu",
+          "sha256": "c7f234f6a7c1b7025f8cab9025239286836e971b653fb1dd3f266a84ac74dbeb",
+          "bytes": 965937
+        },
+        {
+          "name": "boun-README.md",
+          "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Turkish-BOUN/09521f40c90904df85524b8e0b43afba6e4c7823/README.md",
+          "sha256": "b3dfa89603a5cc303eeef758f9384596b30d321a632f95a14fef843791a9292e",
+          "bytes": 4462
+        },
+        {
+          "name": "boun-LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Turkish-BOUN/09521f40c90904df85524b8e0b43afba6e4c7823/LICENSE.txt",
+          "sha256": "899b1804a12ebc090b96339614eede1b64b686721b650a71430b55b5235f7f79",
+          "bytes": 202
+        }
+      ],
+      "downloaded_at": "2026-12-10",
+      "data_license": "CC BY-SA 4.0",
+      "software_license": "Dataset, no software included",
+      "origin": "TNC text with BOUN UD annotations",
+      "rights_note": "Commercial use under license; carry dataset/source attribution and document changes",
+      "distribution": "pending_review"
+    }
+  ],
+  "local_reuse": [
+    {
+      "id": "frequencywords",
+      "path": "data/raw/tr_50k.txt",
+      "version": "2018",
+      "distribution": "pending_review"
+    },
+    {
+      "id": "leipzig",
+      "path": "data/raw/turkish_corpus.tar.gz",
+      "version": "tur_news_2024_1M",
+      "distribution": "pending_review"
+    }
+  ]
+}

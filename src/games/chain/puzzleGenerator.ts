@@ -5,9 +5,14 @@ import {
   type WordGraph,
 } from './answerEngine'
 
+import { isPages, isPlaytest } from './playtest'
+import { playtestDiversityPenalty, shorterChainPenalty } from './puzzleDiversity'
+
 import {
   loadFeedback,
 } from './feedback'
+
+const useDiversity = isPlaytest || isPages
 
 // ==========================================
 // TYPES
@@ -26,6 +31,7 @@ interface GenerationOptions {
   difficulty: Difficulty
   previousSolutions?: string[][]
   excludedSolutions?: string[][]
+  lowerLevelChains?: ReadonlySet<string>
 }
 
 interface GenerationCandidate {
@@ -350,6 +356,7 @@ export function generateDynamicPuzzle({
   difficulty,
   previousSolutions = [],
   excludedSolutions = [],
+  lowerLevelChains,
 }: GenerationOptions): GeneratedPuzzle | null {
 
   const targetLength =
@@ -363,9 +370,7 @@ export function generateDynamicPuzzle({
     preferences.disliked
   )
 
-  const history = analyzeHistory(
-    previousSolutions
-  )
+  const history = useDiversity ? null : analyzeHistory(previousSolutions)
 
   const excluded = new Set([
     ...previousSolutions.map(chainKey),
@@ -382,11 +387,20 @@ export function generateDynamicPuzzle({
 
   let budget = SEARCH_BUDGET
 
-  const startingWords = shuffle(
-    Object.keys(graph)
-  )
+  const startingWords = shuffle(Object.keys(graph))
+  // A word outside this layer cannot finish even if repetition were allowed.
+  const reachable: Set<string>[] = []
+  if (useDiversity) {
+    reachable[0] = new Set(Object.values(graph).flat())
+    for (let remaining = 1; remaining < targetLength; remaining++) {
+      reachable[remaining] = new Set(startingWords.filter(first =>
+        graph[first].some(next => reachable[remaining - 1].has(next)),
+      ))
+    }
+  }
 
   for (const start of startingWords) {
+    if (useDiversity && !reachable[targetLength - 1].has(start)) continue
 
     if (
       budget <= 0 ||
@@ -415,7 +429,7 @@ export function generateDynamicPuzzle({
 
       if (path.length === targetLength) {
 
-        pathsFromStart++
+        if (!useDiversity) pathsFromStart++
 
         const key = chainKey(path)
 
@@ -426,16 +440,17 @@ export function generateDynamicPuzzle({
           return
         }
 
+        if (useDiversity) pathsFromStart++
         seen.add(key)
 
         candidates.push({
           solution: [...path],
 
-          score: calculateScore(
-            path,
-            preferences.liked,
-            history
-          ),
+          score: history
+            ? calculateScore(path, preferences.liked, history)
+            : getEdges(path).filter(edge => preferences.liked.has(edge)).length * LIKE_BONUS +
+              Math.random() * 8 - playtestDiversityPenalty(path, previousSolutions) -
+              (lowerLevelChains ? shorterChainPenalty(path, lowerLevelChains) : 0),
         })
 
         return
@@ -450,7 +465,7 @@ export function generateDynamicPuzzle({
 
       for (const next of neighbors) {
 
-        if (visited.has(next)) {
+        if (visited.has(next) || (useDiversity && !reachable[targetLength - path.length - 1].has(next))) {
           continue
         }
 

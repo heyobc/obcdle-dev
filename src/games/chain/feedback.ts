@@ -1,3 +1,4 @@
+import { chainStorageKey } from './playtest'
 
 export type Vote = 'like' | 'dislike'
 
@@ -28,7 +29,7 @@ export interface FeedbackData {
   relationVotes: Record<string, RelationVote>
 }
 
-const STORAGE_KEY = 'obcdle_chain_feedback_v1'
+const STORAGE_KEY = chainStorageKey('obcdle_chain_feedback_v1')
 
 function emptyFeedback(): FeedbackData {
   return {

@@ -55,3 +55,27 @@ OBCDLE, React, TypeScript ve Vite ile geliştirilen bir Türkçe kelime zinciri 
 2. Yayın için yeniden dağıtım hakkı belgelenmiş, sürümü sabit bir oyun verisi paketi hazırla. `data/raw/`, `data/processed/` ve `dist/` Git dışında kalır. Lisans incelemesi kapanmadan mevcut veri dosyalarını ekleme.
 3. Denetimdeki doğal Zor seviye aday çiftlerini editoryal olarak doğrula. Alternatif çözüm için mevcut tek çözüm filtresiyle uyumlu bir yayın kuralı belirle. Gerçek trusted veriyle en az bir alternatif kabul regresyonu sağla.
 4. Temiz kurulumda oynanabilir build, üç zorluk ve 14 Günlük bulmaca doğrulandıktan sonra sürüm kararını yeniden değerlendir. Günlük cevap gizliliği gerekirse ayrı bir backend aşamasında ele alınır. Merkezi veri tabanı ve Octordle geliştirmesi bu oturumun kapsamı dışındadır.
+
+## Veri manifesti ve yayın kontrolü
+
+- `data/manifest.json` kaynak künyelerini, SHA-256 değerlerini ve başlıca türevlerin kaynak ilişkilerini kaydeder. Ham veya işlenmiş veri içeriği, kişisel yol ve gizli bilgileri manifeste ekleme.
+- Kullanım ve dağıtım durumlarını ayrı değerlendir. Bir kaydı `approved` yapmadan önce ilgili lisans ve kanıtı kaydet. Türevin hakları ayrıca incelenir.
+- `npm.cmd run validate:data` geliştirme veri sağlığını, `npm.cmd run validate:release` yayın onaylarını da kontrol eder. Yayın kontrolü çözülmemiş lisans durumunda başarısız olmalı. Normal build bu kontrollere bağlı değildir.
+
+## Merkezi geri bildirim
+
+- Stage 38.4 kapsamı `puzzle_feedback`, `relation_feedback` ve `answer_reports` tabloları ve dar yazma RPC’sidir. Anonim Auth ilk gönderim için kullanılır. Oyun motoru, Günlük, kayıtlar, istatistikler ve oyun verileri yerelde kalır.
+- Sadece yeni kullanıcı işlemlerini kuyruğa al. Eski LocalStorage verilerini ve tam zincirleri aktarma. Oyun, yerel kayıt ve kullanıcıya görünen gönderim durumu bağlantı kesintisinde çalışmalı.
+- `.env.local` Git dışında kalır. Frontend Supabase için `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` ve halka açık `VITE_TURNSTILE_SITE_KEY` kullanır. Turnstile sırrı yalnız Supabase Dashboard’da saklanır. Yeni anonim geri bildirim oturumu CAPTCHA gerektirir. SQL migration uzak ortama manuel uygulanır. Public beta öncesi anonim kimlik ve yazma RPC’sinin spam/bot korumasını doğrula.
+
+## Kelime bağlantılarında kesin dilsel kalite
+
+1. Her bağlantıyı yönlü değerlendir. Ters yön için ayrı bir dil kararı gerekir.
+2. İki kelimeyi oyunda gösterilen tam biçimleriyle incele. Ek çıkarma, ek ekleme, sözcük sırasını değiştirme veya yazımı otomatik düzeltme yoluyla kabul etme.
+3. Anlamsal veya tematik yakınlık tek başına yeterli değildir. İki kelime verilen yönde doğal, yaygın ve bağımsız bir Türkçe ifade oluşturmalı.
+4. Eksik üçüncü sözcük, belirli bir cümle veya nesne bağlamı gerektiren parçaları karantinaya al.
+5. Dilbilgisel olarak kurulabilen zorlama ifadeleri ve yaygınlığı belirsiz çiftleri insan incelemesine bırak. Zinciri uzatması veya ipucuna uyması kalite ölçütünü değiştirmez.
+6. Karantinaya alınan çiftler deneysel bulmaca havuzundan ve cevap motorunun eriştiği deneysel graph’tan birlikte çıkarılır. Alternatif çözümlere aynı kurallar uygulanır.
+7. Yapay zekâ incelemesi, insan onayı ve dağıtım izni ayrı kaydedilir. Deneysel kabul yayın onayı vermez.
+
+Örnek olarak `deri kapak`, `ekran kartı` ve `karar vermek` verilen yönde doğal kullanımlardır. `kapağı deri`, `kartı ekran` ve `vermek karar` bağımsız bağlantı olarak kabul edilmez. Yerel Günlük oyun mevcut üretim graph’ı ve takvimini kullanır. Sıkı inceleme veri seti yerel Klasik ve Sınırsız’a uygulanır.

@@ -1,6 +1,7 @@
 
 import { isTrustedChain } from './answerEngine'
 import type { SessionPuzzle } from './gameSession'
+import { isOriginal } from './playtest'
 
 const START_DATE = '2026-12-09'
 
@@ -74,12 +75,18 @@ export function getDailyPuzzle(
       DAILY_CHAINS.length
     ) % DAILY_CHAINS.length
 
-  const chain = DAILY_CHAINS[index]
-  const eligible = available.filter(puzzle =>
-    puzzle.review_status === 'approved' &&
+  const originalPool = isOriginal
+    ? available.filter(puzzle => Number.isInteger(puzzle.daily_order))
+        .sort((a, b) => (a.daily_order ?? 0) - (b.daily_order ?? 0))
+    : []
+  const chain = isOriginal && originalPool.length
+    ? originalPool[((dayIndex % originalPool.length) + originalPool.length) % originalPool.length].solution.join(' ')
+    : DAILY_CHAINS[index]
+  const eligible = (isOriginal ? originalPool : available).filter(puzzle =>
+    puzzle.review_status === (isOriginal ? 'original_local' : 'approved') &&
     puzzle.difficulty === 'medium' &&
     typeof puzzle.id === 'string' &&
-    isTrustedChain(puzzle.solution, 5),
+    isTrustedChain(puzzle.solution, 5, true),
   )
 
   if (!eligible.length) {

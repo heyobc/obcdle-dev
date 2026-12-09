@@ -1,3 +1,4 @@
+import { chainStorageKey } from './playtest'
 
 import type { Difficulty } from './answerEngine'
 import type { GameMode } from './gameSession'
@@ -43,7 +44,7 @@ export interface PlayerStatistics {
   lifeDistribution: Record<number, number>
 }
 
-const STORAGE_KEY = 'obcdle_chain_statistics_v1'
+const STORAGE_KEY = chainStorageKey('obcdle_chain_statistics_v1')
 
 function createEmptyData(): StatisticsData {
   return {

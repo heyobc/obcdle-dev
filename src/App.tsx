@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import ChainGame from './games/chain/ChainGame'
 import StatisticsPanel from './games/chain/StatisticsPanel'
 import type { GameMode } from './games/chain/gameSession'
@@ -8,10 +8,14 @@ import { useThemePreference } from './useThemePreference'
 import type { WelcomeMessage } from './welcomeMessages'
 import './App.css'
 
+const SekizleStatistics = import.meta.env.DEV ? lazy(() => import('./games/octordle/SekizleStatistics')) : null
+const OctordleGame = import.meta.env.DEV ? lazy(() => import('./games/octordle/OctordleGame')) : null
+
 const links = [
   { href: '#/', label: 'Ana sayfa' },
   { href: '#/kelime-zinciri', label: 'Kelime Zinciri' },
   { href: '#/gunluk', label: 'Günlük' },
+  ...(import.meta.env.DEV ? [{ href: '#/octordle', label: 'Sekizle' } as const] : []),
 ] as const
 
 function getRoute() {
@@ -109,6 +113,8 @@ export default function App({ welcome }: { welcome: WelcomeMessage }) {
 
       {route === '#/' ? (
         <HomePage welcome={welcome} />
+      ) : route === '#/octordle' && OctordleGame ? (
+        <Suspense fallback={null}><OctordleGame modalOpen={panel !== null} onOpenStatistics={openStatistics} /></Suspense>
       ) : (
         <ChainGame
           key={entry}
@@ -119,7 +125,9 @@ export default function App({ welcome }: { welcome: WelcomeMessage }) {
         />
       )}
 
-      {panel === 'statistics' && <StatisticsPanel onClose={closePanel} />}
+      {panel === 'statistics' && (route === '#/octordle' && SekizleStatistics
+        ? <Suspense fallback={null}><SekizleStatistics onClose={closePanel} /></Suspense>
+        : <StatisticsPanel onClose={closePanel} />)}
       {panel === 'settings' && (
         <SettingsPanel preference={preference} onChange={changePreference} onClose={closePanel} />
       )}

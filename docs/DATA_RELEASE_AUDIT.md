@@ -103,3 +103,9 @@ Günlük cevap gizliliği ürün gereksinimi olursa ilk backend kapsamını Gün
 4. Lisanslı paketi temiz kurulumda doğrula. Ardından sürüm ve yayın kararını yeniden değerlendir.
 
 Son QA’da 16 test geçti, 1 test atlandı, başarısız test bulunmadı. Atlanan test, mevcut trusted grafikte tamamlanan gerçek alternatif bulunmaması nedeniyle sonuç üretemedi. Kabul ve arama sınırı mantığı izole test verisinde doğrulandı. Chrome ve Firefox emülasyonu kullanıldı. Gerçek cihaz, WebKit ve yerel işletim sistemi paylaşım menüsü doğrulaması açık.
+
+## 8. Stage 38.2 veri manifesti
+
+[Manifest](../data/manifest.json) incelenen ham girdileri, TDK ve editoryal kaynak referanslarını, ana işlenmiş ara çıktıları ve iki oyun JSON’unu kaydeder. Kaynak ilişkileri dosya düzeyindedir. Kenar bazında köken incelemesi açık kalır. Tatoeba ve FrequencyWords için kullanım lisansları belgelenmiştir. Türev dağıtımı, KeNet ve Leipzig lisans teyidi, TDK içeriğinin paylaşımı ve yerel geri bildirim izinleri açık konulardır.
+
+Geliştirme kontrolü lisans durumlarını uyarı olarak bildirir. Public release kontrolü bu kayıtlar onaylanana, dosyalar mevcut ve hash değerleri eşleşene kadar başarısız olur. Takvimdeki zincirler mevcut onaylı Orta havuz ve trusted bağlantılarla karşılaştırılır. İstemci paketindeki çözüm görünürlüğü ve gerçek trusted alternatif kabulü ayrı yayın kararları olarak kalır. [Kurulum ve komutlar](../README.md#veri-manifesti-ve-doğrulama)

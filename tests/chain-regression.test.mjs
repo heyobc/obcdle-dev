@@ -6,6 +6,7 @@ import { createServer } from 'vite'
 const vite = await createServer({
   configFile: false,
   appType: 'custom',
+  cacheDir: 'node_modules/.vite-chain-regression-1',
   server: { middlewareMode: true, watch: null, ws: false },
 })
 after(() => vite.close())
@@ -24,11 +25,20 @@ const results = await loadModule('gameResults')
 const resultMessages = await loadModule('resultMessages')
 const welcome = await vite.ssrLoadModule('/src/welcomeMessages.ts')
 
-const readData = async name =>
-  JSON.parse(await readFile(new URL(`../data/processed/${name}.json`, import.meta.url), 'utf8'))
+async function readData(name) {
+  try {
+    return JSON.parse(await readFile(new URL(`../data/processed/${name}.json`, import.meta.url), 'utf8'))
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+    return null
+  }
+}
 
-const pool = (await readData('puzzles_playable')).filter(puzzle => puzzle.review_status === 'approved')
-const { candidates } = await readData('answer_graph')
+const localPuzzles = await readData('puzzles_playable')
+const localGraph = await readData('answer_graph')
+const pool = (localPuzzles ?? []).filter(puzzle => puzzle.review_status === 'approved')
+const candidates = localGraph?.candidates
+const localData = localPuzzles && localGraph ? {} : { skip: 'Yerel araştırma verileri mevcut değil' }
 const graph = engine.getTrustedGraph()
 const lengths = { easy: 4, medium: 5, hard: 6 }
 const calendarStart = '2026-12-09'
@@ -87,7 +97,7 @@ function evaluate(puzzle, activeRow, answer) {
   })
 }
 
-test('Daily calendar covers every entry and repeats with date-specific identities', () => {
+test('Daily calendar covers every entry and repeats with date-specific identities', localData, () => {
   const scheduled = []
 
   for (let offset = 0; offset < calendarLength; offset++) {
@@ -116,7 +126,7 @@ test('Daily calendar covers every entry and repeats with date-specific identitie
   }
 })
 
-test('A missing or invalid scheduled puzzle has a deterministic trusted replacement', () => {
+test('A missing or invalid scheduled puzzle has a deterministic trusted replacement', localData, () => {
   const scheduled = daily.getDailyPuzzle(pool, calendarStart)
   const missing = pool.filter(puzzle => !scheduled.id.endsWith(`:${puzzle.id}`))
   const replacement = daily.getDailyPuzzle(missing, calendarStart)
@@ -145,7 +155,7 @@ test('Istanbul midnight works across ordinary days, month-end and year-end', () 
   }
 })
 
-test('A legacy daily save migrates into its own date even with a current daily save', () => {
+test('A legacy daily save migrates into its own date even with a current daily save', localData, () => {
   const currentDate = daily.getDailyDate()
   const earlierDate = dateAfter(currentDate, -1)
   const earlier = dailySave(earlierDate)
@@ -161,7 +171,7 @@ test('A legacy daily save migrates into its own date even with a current daily s
   assert.deepEqual(saves.loadSavedGame('daily', 'medium', currentDate), current)
 })
 
-test('Malformed history and feedback entries do not prevent a game opening', () => {
+test('Malformed history and feedback entries do not prevent a game opening', localData, () => {
   const puzzle = pool.find(item => item.difficulty === 'easy')
   const currentHistory = history.selectNextPuzzle([puzzle], 'easy', history.loadHistory()).history
   const currentFeedback = feedback.togglePuzzleVote(feedback.loadFeedback(), puzzle, 'like')
@@ -187,7 +197,7 @@ test('Malformed history and feedback entries do not prevent a game opening', () 
   assert.equal(saves.loadSavedGame('classic', 'easy'), null)
 })
 
-test('All approved puzzles use trusted edges and enforce their actual clues and normalization', () => {
+test('All approved puzzles use trusted edges and enforce their actual clues and normalization', localData, () => {
   assert.ok(pool.length > 0)
   assert.equal(engine.normalizeAnswer(' I\u0307ŞIK '), 'işık')
   assert.equal(engine.normalizeAnswer(' KIRLANGIÇ '), 'kırlangıç')
@@ -204,7 +214,7 @@ test('All approved puzzles use trusted edges and enforce their actual clues and 
   }
 })
 
-test('Trusted paths reveal whether the playable graph can actually accept alternatives', t => {
+test('Trusted paths reveal whether the playable graph can actually accept alternatives', localData, t => {
   const totals = []
   let matches = 0
   for (const [difficulty, length] of Object.entries(lengths)) {
@@ -228,7 +238,7 @@ test('Trusted paths reveal whether the playable graph can actually accept altern
   if (!matches) t.skip(`No compatible alternate paths in current data (${totals.join(', ')})`)
 })
 
-test('Unknown, unverified and dead-end statuses use the actual answer graph', () => {
+test('Unknown, unverified and dead-end statuses use the actual answer graph', localData, () => {
   const found = new Set()
   const scenarios = Object.entries(lengths).flatMap(([difficulty, length]) =>
     allPaths(length).map(solution => ({ difficulty, solution })),
@@ -256,7 +266,7 @@ test('A dense branch with no solution respects the continuation search budget', 
   assert.deepEqual(engine.findContinuation(['start'], clues, dense), { path: null, limitReached: true })
 })
 
-test('Classic rotation, dynamic history, dislikes and exhausted fallback work for every difficulty', () => {
+test('Classic rotation, dynamic history, dislikes and exhausted fallback work for every difficulty', localData, () => {
   for (const [difficulty, length] of Object.entries(lengths)) {
     const chosen = new Set()
     const available = pool.filter(puzzle => puzzle.difficulty === difficulty)
@@ -303,7 +313,7 @@ test('Classic rotation, dynamic history, dislikes and exhausted fallback work fo
   }
 })
 
-test('Six independent slots, result deduplication and spoiler-free output', () => {
+test('Six independent slots, result deduplication and spoiler-free output', localData, () => {
   for (const mode of ['classic', 'unlimited']) {
     for (const difficulty of Object.keys(lengths)) {
       const session = sessions.createGameSession({ available: pool, difficulty, mode, history: history.loadHistory() })
@@ -333,7 +343,7 @@ test('Six independent slots, result deduplication and spoiler-free output', () =
   ])
 })
 
-test('Votes and reports are reversible or deduplicated according to their existing rules', () => {
+test('Votes and reports are reversible or deduplicated according to their existing rules', localData, () => {
   const puzzle = pool[0]
   const [first, second] = puzzle.solution
   const relation = feedback.relationKey(first, second)
@@ -386,14 +396,16 @@ test('Alternative acceptance and search_limit status work with a test-only graph
   const fixtureVite = await createServer({
     configFile: false,
     appType: 'custom',
+    cacheDir: 'node_modules/.vite-chain-regression-2',
     server: { middlewareMode: true, watch: null, ws: false },
     plugins: [{
       name: 'regression-answer-graph',
       enforce: 'pre',
-      load(id) {
-        if (id.endsWith('/answer_graph.json?raw')) {
-          return `export default ${JSON.stringify(JSON.stringify({ version: 1, trusted, candidates: {} }))}`
-        }
+      transform(code, id) {
+        if (!id.endsWith('/answerEngine.ts')) return
+        const graph = JSON.stringify(JSON.stringify({ version: 1, trusted, candidates: {} }))
+        return code.replace(/const graphFiles = import\.meta\.glob<string>\([\s\S]*?^\)/m,
+          () => `const graphFiles = { fixture: ${graph} }`)
       },
     }],
   })
@@ -419,7 +431,7 @@ test('Alternative acceptance and search_limit status work with a test-only graph
   }
 })
 
-test('Feedback and answer report JSON exports preserve records', async t => {
+test('Feedback and answer report JSON exports preserve records', localData, async t => {
   const blobs = []
   const downloads = []
   t.mock.method(URL, 'createObjectURL', blob => {
@@ -465,6 +477,7 @@ test('Feedback and answer report JSON exports preserve records', async t => {
 test('Missing graph and malformed puzzle data leave the game screen usable', async () => {
   const fixtureVite = await createServer({
     appType: 'custom',
+    cacheDir: 'node_modules/.vite-chain-regression-3',
     server: { middlewareMode: true, watch: null, ws: false },
     plugins: [{
       name: 'regression-missing-data',
@@ -489,7 +502,7 @@ test('Missing graph and malformed puzzle data leave the game screen usable', asy
   }
 })
 
-test('Dynamic scoring rewards likes and a changed vote excludes the same edge', () => {
+test('Dynamic scoring rewards likes and a changed vote excludes the same edge', localData, () => {
   const paths = allPaths(4)
   const preferred = paths[0]
   const alternative = paths.find(path => !path.slice(0, -1).some((word, index) =>

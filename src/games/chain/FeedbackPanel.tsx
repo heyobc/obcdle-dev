@@ -9,6 +9,8 @@ import {
   type FeedbackData,
   type FeedbackPuzzle,
 } from './feedback'
+import { queueFeedback } from './feedbackSync'
+import FeedbackSyncStatus from './FeedbackSyncStatus'
 import './FeedbackPanel.css'
 
 const voteOptions = [
@@ -37,13 +39,14 @@ export default function FeedbackPanel({ puzzle }: { puzzle: FeedbackPuzzle }) {
   const [status, setStatus] = useState<keyof typeof statusMessages | null>(null)
   const puzzleVote = feedback.puzzleVotes[puzzle.id]?.vote
 
-  function updateFeedback(next: FeedbackData, removed: boolean) {
+  function updateFeedback(next: FeedbackData, operation: Parameters<typeof queueFeedback>[0], removed: boolean) {
     if (!saveFeedback(next)) {
       setStatus('error')
       return
     }
 
     setFeedback(next)
+    queueFeedback(operation)
     setStatus(removed ? 'removed' : 'saved')
   }
 
@@ -57,7 +60,11 @@ export default function FeedbackPanel({ puzzle }: { puzzle: FeedbackPuzzle }) {
             type="button"
             className={`vote-button ${vote}-button`}
             aria-pressed={puzzleVote === vote}
-            onClick={() => updateFeedback(togglePuzzleVote(feedback, puzzle, vote), puzzleVote === vote)}
+            onClick={() => updateFeedback(
+              togglePuzzleVote(feedback, puzzle, vote),
+              { kind: 'puzzle', puzzle: puzzle.id, vote: puzzleVote === vote ? null : vote },
+              puzzleVote === vote,
+            )}
           >
             <VoteIcon vote={vote} />
             <span>{label}</span>
@@ -89,7 +96,11 @@ export default function FeedbackPanel({ puzzle }: { puzzle: FeedbackPuzzle }) {
                       className={`vote-button small-vote ${vote}-button`}
                       aria-label={label}
                       aria-pressed={currentVote === vote}
-                      onClick={() => updateFeedback(toggleRelationVote(feedback, first, second, vote), currentVote === vote)}
+                      onClick={() => updateFeedback(
+                        toggleRelationVote(feedback, first, second, vote),
+                        { kind: 'relation', first, second, vote: currentVote === vote ? null : vote },
+                        currentVote === vote,
+                      )}
                     >
                       <VoteIcon vote={vote} />
                       {currentVote === vote && <span className="vote-check" aria-hidden="true">✓</span>}
@@ -105,6 +116,7 @@ export default function FeedbackPanel({ puzzle }: { puzzle: FeedbackPuzzle }) {
       <p className={status === 'error' ? 'feedback-status error' : 'feedback-status'} role="status">
         {status && statusMessages[status]}
       </p>
+      <FeedbackSyncStatus />
     </section>
   )
 }

@@ -215,3 +215,28 @@ button:active {
   border: none !important;
   overflow: hidden !important;
 }
+
+.feedback-verification {
+  box-sizing: border-box;
+  width: min(400px, calc(100% - 2 * var(--dialog-gutter)));
+  max-height: var(--dialog-safe-height);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text-primary);
+  background: var(--surface);
+}
+
+.feedback-verification h2 {
+  margin: 0 0 12px;
+  font-size: 1rem;
+}
+
+.feedback-verification .site-button {
+  margin-top: 12px;
+}
+
+.feedback-verification::backdrop {
+  background: var(--modal-backdrop);
+}

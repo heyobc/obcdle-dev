@@ -1,3 +1,4 @@
+import { chainStorageKey, isOriginal, isPages, isPlaytest } from './playtest'
 
 import type { Difficulty } from './answerEngine'
 
@@ -24,6 +25,7 @@ export interface SessionPuzzle {
   mistake_limit: number
   review_status: string
   source?: string
+  daily_order?: number
 }
 
 type GameHistory = ReturnType<typeof loadHistory>
@@ -43,7 +45,7 @@ export interface GameSession {
   notice?: string
 }
 
-const MODE_KEY = 'obcdle_chain_mode_v1'
+const MODE_KEY = chainStorageKey('obcdle_chain_mode_v1')
 
 export function loadGameMode(): GameMode {
 
@@ -137,18 +139,26 @@ export function createGameSession({
   const preferredPool =
     filterPlayablePuzzles(difficultyPool)
 
+  const lowerLevelChains = (isPlaytest || isPages) && difficulty !== 'easy'
+    ? new Set(available.filter(puzzle => puzzle.difficulty === 'easy' ||
+        (difficulty === 'hard' && puzzle.difficulty === 'medium')).map(puzzle => JSON.stringify(puzzle.solution)))
+    : undefined
+
   // Unlimited Mode
 
   if (mode === 'unlimited') {
 
     const dynamicPuzzle = generateDynamicPuzzle({
       difficulty,
+      lowerLevelChains,
 
       previousSolutions: history.recent.map(
         entry => entry.solution
       ),
 
-      excludedSolutions: available.map(
+      // The curated Original graph shares paths with Classic, so Unlimited may generate them
+      // independently while still excluding recent solutions and disliked content.
+      excludedSolutions: isOriginal || isPages ? [] : available.map(
         puzzle => puzzle.solution
       ),
     })
@@ -188,7 +198,8 @@ export function createGameSession({
     const selected = selectNextPuzzle(
       fallbackPool,
       difficulty,
-      history
+      history,
+      lowerLevelChains
     )
 
     return {
@@ -215,7 +226,8 @@ export function createGameSession({
   const selected = selectNextPuzzle(
     classicPool,
     difficulty,
-    history
+    history,
+    lowerLevelChains
   )
 
   return {

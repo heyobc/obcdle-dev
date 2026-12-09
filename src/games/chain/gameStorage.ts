@@ -1,3 +1,4 @@
+import { chainStorageKey, isOriginal } from './playtest'
 
 import {
   createClues,
@@ -45,9 +46,9 @@ export interface ActiveSlot {
   difficulty: Difficulty
 }
 
-const LEGACY_STORAGE_KEY = 'obcdle_chain_save_v1'
-const SLOT_STORAGE_KEY = 'obcdle_chain_slot_v2'
-const ACTIVE_SLOT_KEY = 'obcdle_chain_active_slot_v2'
+const LEGACY_STORAGE_KEY = chainStorageKey('obcdle_chain_save_v1')
+const SLOT_STORAGE_KEY = chainStorageKey('obcdle_chain_slot_v2')
+const ACTIVE_SLOT_KEY = chainStorageKey('obcdle_chain_active_slot_v2')
 
 const CHAIN_LENGTHS = {
   easy: 4,
@@ -131,15 +132,15 @@ function validInteger(
   )
 }
 
-export function isPlayablePuzzle(value: unknown): value is SessionPuzzle {
+export function isPlayablePuzzle(value: unknown, daily = false): value is SessionPuzzle {
   if (!value || typeof value !== 'object') return false
 
   const puzzle = value as SessionPuzzle
   return typeof puzzle.id === 'string' &&
-    puzzle.review_status === 'approved' &&
+    (puzzle.review_status === 'approved' || (isOriginal && puzzle.review_status === 'original_local')) &&
     DIFFICULTIES.includes(puzzle.difficulty) &&
     validInteger(puzzle.mistake_limit, 1, 20) &&
-    isTrustedChain(puzzle.solution, CHAIN_LENGTHS[puzzle.difficulty])
+    isTrustedChain(puzzle.solution, CHAIN_LENGTHS[puzzle.difficulty], daily)
 }
 
 export function validateSavedGame(
@@ -157,7 +158,7 @@ export function validateSavedGame(
   const puzzle = game.puzzle
 
   if (
-    !isPlayablePuzzle(puzzle) || !MODES.includes(game.mode)
+    !isPlayablePuzzle(puzzle, game.mode === 'daily') || !MODES.includes(game.mode)
   ) {
     return false
   }
@@ -198,7 +199,7 @@ export function validateSavedGame(
   const totalWords = CHAIN_LENGTHS[difficulty]
   const hintLimit = HINT_LIMITS[difficulty]
 
-  if (!isTrustedChain(game.currentSolution, totalWords)) return false
+  if (!isTrustedChain(game.currentSolution, totalWords, game.mode === 'daily')) return false
 
   if (puzzle.solution[0] !== game.currentSolution[0]) {
     return false

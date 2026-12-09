@@ -1,3 +1,7 @@
+import { chainStorageKey, isPages, isPlaytest } from './playtest'
+import { playtestDiversityPenalty, puzzleOverlap, shorterChainPenalty } from './puzzleDiversity'
+
+const useDiversity = isPlaytest || isPages
 
 type Difficulty = 'easy' | 'medium' | 'hard'
 
@@ -17,7 +21,7 @@ interface GameHistory {
   usedIds: Record<Difficulty, string[]>
 }
 
-const STORAGE_KEY = 'obcdle_chain_history_v1'
+const STORAGE_KEY = chainStorageKey('obcdle_chain_history_v1')
 
 const MAX_HISTORY = 100
 
@@ -170,7 +174,8 @@ export function selectNextPuzzle<
 >(
   available: T[],
   difficulty: Difficulty,
-  history: GameHistory
+  history: GameHistory,
+  lowerLevelChains?: ReadonlySet<string>,
 ): {
   puzzle: T
   history: GameHistory
@@ -208,9 +213,21 @@ export function selectNextPuzzle<
     )
   }
 
+  const recentSolutions = useDiversity ? history.recent.slice(0, 15).map(entry => entry.solution) : []
+  const recentFamily = (puzzle: T) => recentSolutions.slice(0, 4).some(chain =>
+    puzzleOverlap(puzzle.solution, chain).family,
+  )
+  if (useDiversity && !resetCycle && candidates.every(recentFamily)) {
+    // Delay a family collision when a previously seen but currently distant puzzle is available.
+    const distant = difficultyPool.filter(puzzle => !recentFamily(puzzle))
+    if (distant.length) candidates = distant
+  }
   const ranked = candidates.map(puzzle => ({
     puzzle,
-    penalty: repetitionPenalty(puzzle, history),
+    penalty: useDiversity
+      ? playtestDiversityPenalty(puzzle.solution, recentSolutions) +
+        (lowerLevelChains ? shorterChainPenalty(puzzle.solution, lowerLevelChains) : 0)
+      : repetitionPenalty(puzzle, history),
   }))
 
   const bestPenalty = Math.min(
@@ -243,7 +260,7 @@ export function selectNextPuzzle<
 
       [difficulty]: resetCycle
         ? [selected.id]
-        : [
+        : useDiversity && used.has(selected.id) ? history.usedIds[difficulty] : [
             ...history.usedIds[difficulty],
             selected.id,
           ],

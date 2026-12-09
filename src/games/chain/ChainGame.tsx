@@ -1,3 +1,4 @@
+import { isOriginal, isPlaytest } from './playtest'
 
 import {
   useEffect,
@@ -66,19 +67,24 @@ const dataFiles = import.meta.glob<string>(
   }
 )
 
-function loadPlayablePuzzles(): SessionPuzzle[] {
-  const rawData = Object.values(dataFiles)[0]
+const productionDataFiles = import.meta.glob<string>(
+  '../../../data/processed/puzzles_playable.json',
+  { eager: true, query: '?raw', import: 'default' },
+)
+
+function loadPlayablePuzzles(rawData: string | undefined, daily = false): SessionPuzzle[] {
   if (!rawData) return []
 
   try {
     const data: unknown = JSON.parse(rawData)
-    return Array.isArray(data) ? data.filter(isPlayablePuzzle) : []
+    return Array.isArray(data) ? data.filter(value => isPlayablePuzzle(value, daily)) : []
   } catch {
     return []
   }
 }
 
-const puzzles = loadPlayablePuzzles()
+const puzzles = loadPlayablePuzzles(Object.values(dataFiles)[0])
+const dailyPuzzles = isPlaytest && !isOriginal ? loadPlayablePuzzles(Object.values(productionDataFiles)[0], true) : puzzles
 
 // ==========================================
 // CONFIGURATION
@@ -186,12 +192,13 @@ function openGameSlot(
   history: ReturnType<typeof loadHistory>
 ): GameState {
 
+  const pool = mode === 'daily' ? dailyPuzzles : available
   const targetDifficulty =
     mode === 'daily' ? 'medium' : difficulty
 
   const saved = loadSavedGame(mode, targetDifficulty)
 
-  if (saved && isCompatibleSave(saved, available)) {
+  if (saved && isCompatibleSave(saved, pool)) {
 
     return {
       game: saved,
@@ -200,7 +207,7 @@ function openGameSlot(
   }
 
   const session = createGameSession({
-    available,
+    available: pool,
     difficulty: targetDifficulty,
     mode,
     history,
@@ -306,7 +313,7 @@ function Game({
   } = game
 
   const isDaily = mode === 'daily'
-  const dailyAvailable = available.some(item => item.difficulty === 'medium')
+  const dailyAvailable = dailyPuzzles.some(item => item.difficulty === 'medium')
 
   const dailyDate = isDaily
     ? getDailyPuzzleDate(puzzle)
@@ -860,6 +867,7 @@ function Game({
     }
 
     const result = evaluateAnswer({
+      daily: isDaily,
       answer,
       activeRow,
       currentSolution,
@@ -1325,7 +1333,7 @@ function Game({
 
 export default function ChainGame(props: ChainGameProps) {
 
-  if (!puzzles.length || (props.openDaily && !puzzles.some(puzzle => puzzle.difficulty === 'medium'))) {
+  if (props.openDaily ? !dailyPuzzles.some(puzzle => puzzle.difficulty === 'medium') : !puzzles.length) {
 
     return (
       <main className="game-container">
@@ -1335,5 +1343,5 @@ export default function ChainGame(props: ChainGameProps) {
     )
   }
 
-  return <Game available={puzzles} {...props} />
+  return <Game available={puzzles.length ? puzzles : dailyPuzzles} {...props} />
 }
