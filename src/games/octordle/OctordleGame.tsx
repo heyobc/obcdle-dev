@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { BOARD_COUNT, getBoards, getKeyStates, getOutcome, GUESS_LIMITS, normalizeWord, submitGuess, WORD_LENGTH, type Difficulty, type LetterState } from './engine'
-import { istanbulDate, rememberTargets, slotDifficulty, type Mode, type RecentGames, type Slot } from './modes'
-import { loadDifficulty, loadMode, loadRecent, loadRound, restartRound, savePreferences, saveRound, slotKey, type Round } from './storage'
+import { dailyAvailable, istanbulDate, rememberTargets, slotDifficulty, type Mode, type RecentGames, type Slot } from './modes'
+import { loadDifficulty, loadMode, loadRecent, loadRound, restartRound, roundVocabulary, savePreferences, saveRound, slotKey, type Round } from './storage'
 import { getResult } from './results'
 import { recordResult } from './statistics'
 import SekizleResult from './SekizleResult'
-import { guessWords } from './words'
+import { DictionarySources, WordReportButton } from './DictionaryPanels'
 import './OctordleGame.css'
 
 const keyboard = ['ERTYUIOPĞÜ', 'ASDFGHJKLŞİ', 'ZCVBNMÖÇ']
@@ -15,7 +15,7 @@ const stateLabels = { correct: 'Doğru konum', present: 'Yanlış konum', absent
 const marks = { correct: '✓', present: '↔', absent: '·' }
 const modes = { classic: 'Klasik', unlimited: 'Sınırsız', daily: 'Günlük' } as const
 const difficulties = { easy: 'Kolay', medium: 'Orta', hard: 'Zor' } as const
-const errors = { length: 'Beş harf yaz.', unknown: 'Bu kelime yerel listede yok.', duplicate: 'Bu kelimeyi zaten denedin.' }
+const errors = { length: 'Beş harf yaz.', unknown: 'Bu kelime sözlüğümüzde bulunamadı.', duplicate: 'Bu kelimeyi zaten denedin.' }
 
 function Tiles({ word, states }: { word: string; states?: LetterState[] }) {
   return (
@@ -43,6 +43,7 @@ type Session = {
 }
 
 function openSlot(previous: Session | undefined, mode: Mode, difficulty: Difficulty, date = istanbulDate()): Session {
+  if (mode === 'daily' && !dailyAvailable(date)) mode = 'classic'
   const slot: Slot = mode === 'daily' ? { mode, date } : { mode, difficulty }
   const key = slotKey(slot)
   const recent = previous?.recent ?? loadRecent()
@@ -143,7 +144,7 @@ export default function OctordleGame({ modalOpen, onOpenStatistics }: {
     }
     if (!playing || modalOpen) return
     if (key === 'Enter') {
-      const result = submitGuess(game, draft, guessWords, difficulty)
+      const result = submitGuess(game, draft, roundVocabulary(round), difficulty)
       if (result.status === 'accepted') {
         const finishedAt = getOutcome(result.game, difficulty) === 'playing' ? undefined : Date.now()
         updateRound(previous => ({ ...previous, game: result.game, draft: '', finishedAt }))
@@ -205,6 +206,7 @@ export default function OctordleGame({ modalOpen, onOpenStatistics }: {
         </div>
         <button type="button" className="site-button site-button-ghost" aria-haspopup="dialog"
           onClick={() => help.current?.showModal()}>Nasıl oynanır?</button>
+        <DictionarySources roundVersion={round.dictionaryVersion} />
         {mode !== 'daily' && playing && (
           <button className="site-button site-button-secondary" type="button" onClick={startNewGame}>Yeni oyun</button>
         )}
@@ -213,6 +215,7 @@ export default function OctordleGame({ modalOpen, onOpenStatistics }: {
         <div className="game-mode-selector" role="group" aria-label="Oyun modu">
           {Object.entries(modes).map(([value, label]) => (
             <button key={value} type="button" aria-pressed={mode === value}
+              disabled={value === 'daily' && !dailyAvailable()}
               className={mode === value ? 'mode-button mode-active' : 'mode-button'}
               onClick={event => {
                 switchSlot(value as Mode, preferredDifficulty)
@@ -220,6 +223,7 @@ export default function OctordleGame({ modalOpen, onOpenStatistics }: {
               }}>{label}</button>
           ))}
         </div>
+        {!dailyAvailable() && <p className="octordle-daily">Günlük oyun henüz açılmadı.</p>}
       </div>
       {slot.mode === 'daily' ? (
         <p className="octordle-daily">Günün bulmacası <time dateTime={slot.date}>{slot.date.split('-').reverse().join('.')}</time> · 13 tahmin hakkı</p>
@@ -274,9 +278,13 @@ export default function OctordleGame({ modalOpen, onOpenStatistics }: {
       </div>
       <section className="octordle-controls" ref={dock} aria-label="Tahmin ve kelime navigasyonu">
         {playing && (
-          <p className="octordle-feedback" role="status">
-            {message || (draft ? `Tahminin: ${draft.toLocaleUpperCase('tr-TR')}` : 'Beş harfli bir tahmin yaz.')}
-          </p>
+          <div className="octordle-feedback-row">
+            <p className="octordle-feedback" role="status">
+              {message || (draft ? `Tahminin: ${draft.toLocaleUpperCase('tr-TR')}` : 'Beş harfli bir tahmin yaz.')}
+            </p>
+            {message === errors.unknown && <WordReportButton key={`${roundKey}:${draft}`} word={draft}
+              version={round.dictionaryVersion} />}
+          </div>
         )}
         <nav className="octordle-jump" aria-label="Kelimeye git">
           {boards.map((board, index) => (

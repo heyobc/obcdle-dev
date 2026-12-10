@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isPages, isPlaytest } from '../games/chain/playtest'
+import { createPublicClient } from './createSupabaseClient'
 
 const url = isPages ? null : parseProjectUrl(import.meta.env.VITE_SUPABASE_URL)
 const key = isPages ? undefined : import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
@@ -19,18 +20,7 @@ let client: Promise<SupabaseClient> | undefined
 
 export async function getSupabaseClient(): Promise<SupabaseClient | null> {
   if (!supabaseProject || !key) return null
-  const project = supabaseProject
-  const publishableKey = key
-  client ??= import('@supabase/supabase-js').then(({ createClient }) => createClient(project, publishableKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
-    global: {
-      fetch: (input, init) => {
-        const timeout = AbortSignal.timeout(8000)
-        const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout
-        return fetch(input, { ...init, signal })
-      },
-    },
-  })).catch(error => {
+  client ??= createPublicClient(supabaseProject, key).catch(error => {
     client = undefined
     throw error
   })

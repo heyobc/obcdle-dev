@@ -15,6 +15,24 @@ Temiz clone, `data/manifest.json` içindeki kaynak künyelerini içerir. `data/r
 
 Yetkili olduğun çalışma kopyasındaki veriyi manifestteki göreli konumlara yerleştir. Kaynak, editoryal kararlar ve yeniden üretim sırası için veri denetimine bak. Lisansı belirsiz çıktıları Git’e ekleme veya başkalarıyla paylaşma. [Veri denetimi](docs/DATA_RELEASE_AUDIT.md)
 
+### Sekizle RC4 yerel testi
+
+Yerel RC4 paketini `data/processed/lexicon_production_rc4/` altında tut. `npm.cmd run dev:sekizle` ile sunucuyu aç ve terminaldeki adresin sonuna `#/octordle` ekle. Başlangıçta üst paketin ve iki kaynak paketinin SHA-256 kayıtları denetlenir. Tarayıcının oyun modülü 8.497 tahmin ve 1.295 cevap kelimesini yükler. Kelime atıfları **Sözlük ve Kaynaklar** bölümünden isteğe bağlı açılır.
+
+İlk denemede mevcut kayıt varsa **Yeni oyun** ile bir RC4 Klasik veya Sınırsız turu açabilirsin. Önceden açılmış turlar kendi hedeflerini ve sözlük sürümlerini korur. 11 Aralık 2026 yerel Günlük sözlük geçişi için kullanılır. Öncesindeki tarihler MVP havuzuna bağlıdır. Gelecekte yeni bir Günlük sözlüğü eklerken eski tarih aralıklarının sürümlü havuzlarını koru. Bu tarih resmî Günlük yayın başlangıcını belirlemez.
+
+RC4 araştırma paketi Git dışında kalır. Normal geliştirme modu MVP sözlüğünü kullanır. Ayrı Sekizle Pages adayını `python scripts/prepare_sekizle_pages.py` ile oluştur. Hazır adayın build ve yayın koşulları [Sekizle Pages aday belgesinde](docs/SEKIZLE_PAGES_CANDIDATE.md) yer alır.
+
+### Sekizle kelime bildirimleri
+
+Kelimeyi Bildir seçeneği kaydı cihazda tutar ve paylaşılabilir metin verir. Merkezi gönderim varsayılan olarak kapalıdır.
+
+1. Supabase Dashboard → **SQL Editor** üzerinden [kelime bildirme migration’ını](supabase/migrations/202612110001_word_reports.sql) uygula. Ardından **Authentication → Providers** altında anonim oturumların etkin olduğunu ve **Rate Limits** ayarlarını kontrol et. Mevcut CAPTCHA yapılandırmasını koru.
+2. `.env.local` dosyasında mevcut `VITE_SUPABASE_URL` ve `VITE_SUPABASE_PUBLISHABLE_KEY` değerleriyle birlikte `VITE_WORD_REPORTS_ENABLED=true` tanımla. Geliştirme sunucusunu yeniden başlat ve Sekizle’de **İncelemeye Gönder** seçeneğini dene. Frontend yalnız publishable anahtar kullanır.
+3. **Table Editor** üzerinden `reported_words` kaydında inceleme durumu, dilsel geçerlilik, dağıtım uygunluğu ve Sekizle tahmin, Sekizle cevap ve Harfleş kararlarını ayrı tut. Bildirimler sözlüğü otomatik güncellemez. Oyuna göre sayılar `word_reports` tablosunda kelime ve oyun kimliğiyle gruplanabilir. Oyunlar arası benzersiz oyuncu sayısı için `count(distinct player_id)` kullan.
+
+RPC, anonim oturum başına dakikada 5 ve 24 saatte 30 yeni bildirim kabul eder. Aynı oyun ve kelime için tekrarlanan gönderimler sayıyı artırmaz. Bu sınır, farklı anonim oturumlar açan otomasyonu tek başına durdurmaz. Genel erişim öncesinde Supabase Auth sınırlarını ve kötüye kullanım sinyallerini gözden geçir. [Anonim oturumlar](https://supabase.com/docs/guides/auth/auth-anonymous) · [Auth hız sınırları](https://supabase.com/docs/guides/auth/rate-limits)
+
 ## Veri manifesti ve doğrulama
 
 `data/manifest.json` sürümlü bir kaynak ve artefakt envanteridir. Her `records` girdisi benzersiz bir `id`, göreli dosya yolu, kaynak sürümü, tür, lisans kanıtı, SHA-256, inceleme notları ve `depends_on` içindeki kaynak kimliklerini taşır. Bir kaynaktan üretilen ve envantere alınan dosyalar o kimliğe başvuran kayıtların yollarından bulunur. Liste oyun paketine uzanan başlıca ara çıktıları kapsar.

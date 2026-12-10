@@ -118,7 +118,7 @@ test('Slots isolate progress, preserve legacy Classic records and protect comple
     await vite.ssrLoadModule('/src/games/octordle/storage.ts')
   const history = loadRecent()
   const game = { targets: answerWords.slice(0, 8), guesses: ['armut'] }
-  const expected = { game, draft: 'ar' }
+  const expected = { game, draft: 'ar', dictionaryVersion: 'mvp-v1' }
   data.set('obcdle_octordle_v1', JSON.stringify({ ...game, draft: 'ar' }))
   data.set('obcdle_octordle_v1:easy', JSON.stringify({ ...game, draft: 'bi' }))
   assert.equal(loadMode(), 'classic')
@@ -130,8 +130,8 @@ test('Slots isolate progress, preserve legacy Classic records and protect comple
       const slot = { mode, difficulty }
       if (mode === 'classic' && difficulty === 'easy') assert.equal(loadRound(slot, history).draft, 'bi')
       const draft = mode === 'classic' ? 'ka' : 'ki'
-      saveRound(slot, { game, draft })
-      assert.deepEqual(loadRound(slot, history), { game, draft })
+      saveRound(slot, { game, draft, dictionaryVersion: 'mvp-v1' })
+      assert.deepEqual(loadRound(slot, history), { game, draft, dictionaryVersion: 'mvp-v1' })
       assert.ok(restartRound(slot, history))
     }
   }
@@ -147,7 +147,7 @@ test('Slots isolate progress, preserve legacy Classic records and protect comple
   const playing = loadRound(daily, history)
   saveRound(daily, { ...playing, draft: 'el' })
   assert.equal(loadRound(daily, history).draft, 'el')
-  const complete = { game: { ...playing.game, guesses: playing.game.targets }, draft: '' }
+  const complete = { game: { ...playing.game, guesses: playing.game.targets }, draft: '', dictionaryVersion: 'mvp-v1' }
   assert.equal(getOutcome(complete.game), 'won')
   saveRound(daily, complete)
   assert.equal(restartRound(daily, history), null)
@@ -234,20 +234,165 @@ test('Statistics deduplicate results, filter and count date-based daily streaks'
   assert.equal(summarizeResults(daily, 'daily', 'all', '2026-12-07').attendance.current, 0)
 })
 
-test('Octordle routes and development vocabulary stay outside production', async () => {
+test('Sekizle appears only in the prepared Pages candidate', async () => {
   const previous = process.env.NODE_ENV
   process.env.NODE_ENV = 'production'
   try {
     const pages = existsSync(new URL('../release/pages/src/games/chain/dailyChallenge.ts', import.meta.url))
-    for (const mode of pages ? ['production', 'pages'] : ['production']) {
+    const candidate = existsSync(new URL('../release/sekizle-dictionary/manifest.json', import.meta.url))
+    for (const mode of pages ? ['production', 'pages', 'sekizle'] : ['production', 'sekizle']) {
       const result = await build({ mode, logLevel: 'silent', build: { write: false } })
-      for (const chunk of [result].flat().flatMap(item => item.output).filter(item => item.type === 'chunk')) {
-        assert.ok(Object.keys(chunk.modules).every(name => !name.includes('/games/octordle/')))
-        assert.ok(!/#\/octordle|obcdle_octordle_v1/.test(chunk.code))
+      const output = [result].flat().flatMap(item => item.output)
+      const chunks = output.filter(item => item.type === 'chunk')
+      if (mode === 'pages' && candidate) {
+        assert.ok(chunks.some(chunk => chunk.code.includes('#/octordle')))
+        assert.ok(chunks.some(chunk => chunk.code.includes('obcdle_sekizle_pages_v1')))
+        assert.ok(chunks.some(chunk => chunk.code.includes('2026-12-11-rc4')))
+        for (const file of ['manifest.json', 'ud-boun/LICENSE.txt', 'tr-wiktionary/LICENSE.txt',
+          'tr-wiktionary/PAGE_ATTRIBUTION.tsv']) {
+          assert.ok(output.some(item => item.fileName === `__sekizle_dictionary__/${file}`))
+        }
+        assert.ok(output.every(item => !/harfles_|master\.|local_review/.test(item.fileName)))
+      } else {
+        for (const chunk of chunks) {
+          assert.ok(Object.keys(chunk.modules).every(name => !name.includes('/games/octordle/')))
+          assert.ok(!/#\/octordle|obcdle_octordle_v1/.test(chunk.code))
+        }
       }
     }
   } finally {
     if (previous === undefined) delete process.env.NODE_ENV
     else process.env.NODE_ENV = previous
   }
+})
+
+test('RC4 local mode verifies the package and preserves saved rounds', {
+  skip: !existsSync(new URL('../data/processed/lexicon_production_rc4/manifest.json', import.meta.url)),
+}, async t => {
+  const server = await createServer({ mode: 'sekizle', appType: 'custom',
+    server: { middlewareMode: true, watch: null, ws: false },
+  })
+  t.after(() => server.close())
+  const words = await server.ssrLoadModule('/src/games/octordle/words.ts')
+  const storage = await server.ssrLoadModule('/src/games/octordle/storage.ts')
+  const modes = await server.ssrLoadModule('/src/games/octordle/modes.ts')
+  const version = '2026-12-11-rc4'
+  assert.equal(words.dictionaryVersion, version)
+  assert.equal(words.guessWords.size, 8497)
+  assert.equal(words.answerWords.length, 1295)
+  assert.equal(new Set(words.answerWords).size, 1295)
+  assert.ok(words.answerWords.every(word => isTurkishWord(word) && words.guessWords.has(word)))
+  for (const word of ['ALTIN', 'GÜMÜŞ', 'İNSAN']) assert.ok(words.guessWords.has(normalizeWord(word)))
+  for (const word of ['boyle', 'üçyüz', 'sözet', 'lerle']) assert.ok(!words.guessWords.has(word))
+
+  const recent = { classic: [], unlimited: [] }
+  const setCount = Math.ceil(words.answerWords.length / 8)
+  const classicCoverage = new Set(Array.from({ length: setCount }, (_, index) =>
+    modes.targetsFor({ mode: 'classic', difficulty: 'medium' }, recent, () => (index + 0.5) / setCount),
+  ).flat())
+  assert.equal(classicCoverage.size, 1295)
+  for (const mode of ['classic', 'unlimited']) {
+    for (const difficulty of ['easy', 'medium', 'hard']) {
+      const slot = { mode, difficulty }
+      const round = storage.restartRound(slot, recent)
+      assert.equal(round.dictionaryVersion, version)
+      assert.equal(new Set(round.game.targets).size, 8)
+      assert.ok(round.game.targets.every(word => words.answerWords.includes(word)))
+      const unknown = submitGuess(round.game, 'boyle', storage.roundVocabulary(round), difficulty)
+      assert.equal(unknown.status, 'unknown')
+      assert.equal(unknown.game.guesses.length, 0)
+      assert.equal(submitGuess(round.game, 'İNSAN', storage.roundVocabulary(round), difficulty).status, 'accepted')
+    }
+  }
+
+  const date = '2026-12-11'
+  const daily = { mode: 'daily', date }
+  assert.equal(storage.restartRound(daily, recent), null)
+  assert.deepEqual(modes.dailyTargets(date), modes.dailyTargets(date))
+  assert.ok(modes.dailyTargets(date).every(word => words.answerWords.includes(word)))
+  assert.deepEqual(modes.dailyTargets('2026-12-10'), dailyTargets('2026-12-10'))
+  const saved = { targets: dailyTargets(date), guesses: ['armut'], draft: 'bi' }
+  const data = new Map([[storage.slotKey(daily), JSON.stringify(saved)]])
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value),
+  } })
+  t.after(() => {
+    if (prior) Object.defineProperty(globalThis, 'localStorage', prior)
+    else delete globalThis.localStorage
+  })
+  const old = storage.loadRound(daily, recent)
+  assert.deepEqual(old, { game: { targets: saved.targets, guesses: saved.guesses },
+    draft: 'bi', dictionaryVersion: 'mvp-v1' })
+  assert.ok(old.game.targets.every(word => storage.roundVocabulary(old).has(word)))
+  storage.saveRound(daily, old)
+  assert.equal(JSON.parse(data.get(storage.slotKey(daily))).dictionaryVersion, 'mvp-v1')
+  data.set(storage.slotKey(daily), JSON.stringify({ targets: saved.targets, guesses: saved.targets, draft: '' }))
+  storage.saveRound(daily, old)
+  const completed = JSON.parse(data.get(storage.slotKey(daily)))
+  assert.deepEqual(completed.guesses, saved.targets)
+  assert.equal(completed.dictionaryVersion, 'mvp-v1')
+  const { saveWordReport, formatWordReport } = await server.ssrLoadModule('/src/games/octordle/wordReports.ts')
+  const report = saveWordReport('BOYLE', version)
+  assert.deepEqual(report, { word: 'boyle', dictionaryVersion: version, game: 'Sekizle' })
+  saveWordReport('boyle', version)
+  assert.equal(JSON.parse(data.get('obcdle_octordle_word_reports_v1')).length, 1)
+  assert.ok(formatWordReport(report).includes(version))
+})
+
+test('Shared word reporting validates input and distinguishes server acknowledgement from network failure', async t => {
+  const calls = []
+  let failure = 'offline'
+  let session = null
+  let signIns = 0
+  globalThis.sekizleWordReportTestClient = {
+    auth: {
+      getSession: async () => ({ data: { session }, error: null }),
+      signInAnonymously: async () => {
+        signIns++
+        session = { user: { is_anonymous: true } }
+        return { data: { session }, error: null }
+      },
+    },
+    rpc: async (method, params) => {
+      calls.push({ method, params })
+      if (failure === 'offline') throw new Error('network')
+      if (failure === 'limited') return { error: { code: 'PT429' } }
+      return { data: true, error: null }
+    },
+  }
+  const server = await createServer({
+    configFile: false, appType: 'custom', server: { middlewareMode: true, watch: null, ws: false },
+    define: { 'import.meta.env.VITE_WORD_REPORTS_ENABLED': JSON.stringify('true') },
+    plugins: [{
+      name: 'mock-word-report-project',
+      enforce: 'pre',
+      transform(_, id) {
+        if (id.replaceAll('\\', '/').endsWith('/src/lib/supabase.ts')) {
+          return 'export const supabaseProject = "test"; export const getSupabaseClient = async () => globalThis.sekizleWordReportTestClient'
+        }
+      },
+    }],
+  })
+  t.after(async () => {
+    delete globalThis.sekizleWordReportTestClient
+    await server.close()
+  })
+  const { prepareWordReport, sendWordReport } = await server.ssrLoadModule('/src/lib/wordReporting.ts')
+  const input = { word: '  ŞİŞLİ  ', game: 'sekizle', dictionaryVersion: '2026-12-11-rc4' }
+  assert.equal(prepareWordReport({ ...input, word: 'çay' }), null)
+  assert.equal(prepareWordReport({ ...input, word: 'çay', game: 'harfles' }).length, 3)
+  assert.equal(prepareWordReport({ ...input, game: 'other' }), null)
+  assert.equal(prepareWordReport({ ...input, dictionaryVersion: 'x'.repeat(65) }), null)
+  assert.equal(await sendWordReport({ ...input, word: 'çay' }), 'failed')
+  assert.equal(calls.length, 0)
+  assert.equal(await sendWordReport(input), 'failed')
+  failure = 'limited'
+  assert.equal(await sendWordReport(input), 'limited')
+  failure = null
+  assert.equal(await sendWordReport(input), 'sent')
+  assert.equal(signIns, 1)
+  assert.deepEqual(calls[0], { method: 'submit_obcdle_word_report', params: {
+    p_word: 'şişli', p_game: 'sekizle', p_length: 5, p_dictionary_version: '2026-12-11-rc4',
+  } })
 })

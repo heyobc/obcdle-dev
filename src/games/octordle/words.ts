@@ -1,5 +1,7 @@
-// Local editorial prototype. Release vocabulary requires a separate review.
-export const answerWords = [
+import { localDictionary } from './localDictionary'
+
+// Frozen vocabulary for rounds and date assignments created before RC4.
+export const legacyAnswerWords = [
   'armut', 'elmas', 'incir', 'kavun', 'kiraz', 'limon', 'mango', 'hurma',
   'biber', 'salça', 'ayran', 'reçel', 'şeker', 'lokum', 'simit', 'börek',
   'kekik', 'köfte', 'ekmek', 'çorba', 'pilav', 'makas', 'kalem', 'kitap',
@@ -23,4 +25,13 @@ const additionalGuesses = [
   'siyah', 'yeşil', 'pembe', 'kızıl',
 ] as const
 
-export const guessWords: ReadonlySet<string> = new Set([...answerWords, ...additionalGuesses])
+export const legacyVersion = 'mvp-v1'
+export const dictionaryVersion = localDictionary?.version ?? legacyVersion
+export const answerWords: readonly string[] = localDictionary?.answers ?? legacyAnswerWords
+export const legacyGuessWords: ReadonlySet<string> = new Set([...legacyAnswerWords, ...additionalGuesses])
+export const guessWords: ReadonlySet<string> = localDictionary ? new Set(localDictionary.guesses) : legacyGuessWords
+
+export function vocabularyFor(version: string) {
+  if (version === legacyVersion) return legacyGuessWords
+  return version === dictionaryVersion ? guessWords : undefined
+}

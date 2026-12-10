@@ -2,8 +2,9 @@ import { BOARD_COUNT, GUESS_LIMITS, type Difficulty } from './engine'
 import { istanbulDate, type Mode, type Slot } from './modes'
 import { dayMs, getResult, type Result } from './results'
 import { storedRound } from './storage'
+import { localDictionary } from './localDictionary'
 
-const prefix = 'obcdle_octordle_stats_v1:'
+const prefix = localDictionary?.publication ? 'obcdle_sekizle_pages_stats_v1:' : 'obcdle_octordle_stats_v1:'
 const difficulties = ['easy', 'medium', 'hard'] as const
 const replayModes = ['classic', 'unlimited'] as const
 

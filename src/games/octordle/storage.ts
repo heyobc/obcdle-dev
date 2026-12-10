@@ -1,11 +1,17 @@
-import { BOARD_COUNT, getOutcome, GUESS_LIMITS, WORD_LENGTH, type Difficulty, type Game } from './engine'
-import { dailyTargets, slotDifficulty, targetsFor, type Mode, type RecentGames, type Slot } from './modes'
-import { answerWords, guessWords } from './words'
+import { BOARD_COUNT, getOutcome, GUESS_LIMITS, isTurkishWord, WORD_LENGTH, type Difficulty, type Game } from './engine'
+import { dictionaryVersionFor, slotDifficulty, targetsFor, type Mode, type RecentGames, type Slot } from './modes'
+import { guessWords, legacyVersion, vocabularyFor } from './words'
+import { localDictionary } from './localDictionary'
 
-const STORAGE_KEY = 'obcdle_octordle_v1'
-const answerSet = new Set<string>(answerWords)
-
-export type Round = { game: Game; draft: string; id?: string; startedAt?: number; finishedAt?: number }
+const STORAGE_KEY = localDictionary?.publication ? 'obcdle_sekizle_pages_v1' : 'obcdle_octordle_v1'
+export type Round = {
+  game: Game
+  draft: string
+  dictionaryVersion: string
+  id?: string
+  startedAt?: number
+  finishedAt?: number
+}
 
 export function slotKey(slot: Slot) {
   // The original keys already correspond exactly to the three Classic slots.
@@ -16,7 +22,12 @@ export function slotKey(slot: Slot) {
 
 function validTargets(value: unknown): value is string[] {
   return Array.isArray(value) && value.length === BOARD_COUNT && new Set(value).size === BOARD_COUNT &&
-    value.every(word => answerSet.has(word))
+    value.every(word => typeof word === 'string' && isTurkishWord(word))
+}
+
+export function roundVocabulary(round: Round): ReadonlySet<string> {
+  const words = vocabularyFor(round.dictionaryVersion) ?? guessWords
+  return round.game.targets.every(word => words.has(word)) ? words : new Set([...words, ...round.game.targets])
 }
 
 export function storedRound(slot: Slot): Round | null {
@@ -24,15 +35,17 @@ export function storedRound(slot: Slot): Round | null {
     const saved = JSON.parse(localStorage.getItem(slotKey(slot)) ?? 'null') as Partial<Game & Omit<Round, "game">> | null
     const difficulty = slotDifficulty(slot)
     if (saved && validTargets(saved.targets) &&
-        (slot.mode !== 'daily' || dailyTargets(slot.date).every((word, index) => saved.targets?.[index] === word)) &&
         Array.isArray(saved.guesses) && saved.guesses.length <= GUESS_LIMITS[difficulty] &&
-        new Set(saved.guesses).size === saved.guesses.length && saved.guesses.every(word => guessWords.has(word))) {
+        new Set(saved.guesses).size === saved.guesses.length &&
+        saved.guesses.every(word => typeof word === 'string' && isTurkishWord(word))) {
       const game = { targets: saved.targets, guesses: saved.guesses }
       if (getOutcome({ ...game, guesses: game.guesses.slice(0, -1) }, difficulty) === 'playing') {
         const draft = typeof saved.draft === 'string' && saved.draft.length <= WORD_LENGTH &&
           /^[abcçdefgğhıijklmnoöprsştuüvyz]*$/.test(saved.draft) ? saved.draft : ''
         return {
           game, draft,
+          dictionaryVersion: typeof saved.dictionaryVersion === 'string' && saved.dictionaryVersion.length > 0 &&
+            saved.dictionaryVersion.length <= 64 ? saved.dictionaryVersion : legacyVersion,
           ...(typeof saved.id === 'string' && saved.id.length <= 100 ? { id: saved.id } : {}),
           ...(typeof saved.startedAt === 'number' && Number.isFinite(saved.startedAt) ? { startedAt: saved.startedAt } : {}),
           ...(typeof saved.finishedAt === 'number' && Number.isFinite(saved.finishedAt) ? { finishedAt: saved.finishedAt } : {}),
@@ -48,7 +61,8 @@ export function storedRound(slot: Slot): Round | null {
 function createRound(slot: Slot, recent: RecentGames): Round {
   const startedAt = Date.now()
   const id = globalThis.crypto?.randomUUID?.() ?? `${startedAt}-${Math.random().toString(36).slice(2)}`
-  return { game: { targets: targetsFor(slot, recent), guesses: [] }, draft: '', id, startedAt }
+  return { game: { targets: targetsFor(slot, recent), guesses: [] }, draft: '',
+    dictionaryVersion: dictionaryVersionFor(slot), id, startedAt }
 }
 
 export function loadRound(slot: Slot, recent: RecentGames): Round {
@@ -94,11 +108,18 @@ export function loadRecent(): RecentGames {
 
 export function saveRound(slot: Slot, { game, ...details }: Round) {
   try {
+    const key = slotKey(slot)
     if (slot.mode === 'daily') {
       const previous = storedRound(slot)
-      if (previous && (getOutcome(previous.game) !== 'playing' || previous.game.guesses.length > game.guesses.length)) return
+      if (previous && (getOutcome(previous.game) !== 'playing' || previous.game.guesses.length > game.guesses.length)) {
+        const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
+        if (saved && !saved.dictionaryVersion) {
+          localStorage.setItem(key, JSON.stringify({ ...saved, dictionaryVersion: previous.dictionaryVersion }))
+        }
+        return
+      }
     }
-    localStorage.setItem(slotKey(slot), JSON.stringify({ ...game, ...details }))
+    localStorage.setItem(key, JSON.stringify({ ...game, ...details }))
   } catch {
     // The in-memory round remains playable without persistent storage.
   }

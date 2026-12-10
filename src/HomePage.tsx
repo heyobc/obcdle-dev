@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { sekizleAvailable } from './sekizleAvailability'
 import { rememberWelcomeMessage, type WelcomeMessage } from './welcomeMessages'
 
 export default function HomePage({ welcome }: { welcome: WelcomeMessage }) {
@@ -50,7 +51,7 @@ export default function HomePage({ welcome }: { welcome: WelcomeMessage }) {
               <path d="M8 4v4m8-4v4M4 11h16m-12 4h2m4 0h2" />
             </svg>
           </div>
-          <h2>Günlük Bulmaca</h2>
+          <h2>Günlük Kelime Zinciri</h2>
           <p>Her gün yeni bir meydan okuma.</p>
           <a className="site-button site-button-secondary" href="#/gunluk">
             Günlük Bulmacayı Aç <span aria-hidden="true">→</span>
@@ -67,11 +68,11 @@ export default function HomePage({ welcome }: { welcome: WelcomeMessage }) {
                 <rect x="14" y="14" width="6" height="6" rx="1" />
               </svg>
             </div>
-            {!import.meta.env.DEV && <span className="catalog-status">Yakında</span>}
+            {!sekizleAvailable && <span className="catalog-status">Yakında</span>}
           </div>
           <h2>Sekizle</h2>
           <p>Sekiz kelime, tek mücadele.</p>
-          {import.meta.env.DEV && (
+          {sekizleAvailable && (
             <a className="site-button site-button-secondary" href="#/octordle">Oynamaya Başla <span aria-hidden="true">→</span></a>
           )}
         </article>

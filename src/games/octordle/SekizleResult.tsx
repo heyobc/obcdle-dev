@@ -71,9 +71,9 @@ export default function SekizleResult({ result, targets, onStatistics, onNewGame
   }
 
   return (
-    <section className={result.won ? 'game-result' : 'game-result result-lost'} aria-labelledby="sekizle-result-title">
+    <section className={`game-result sekizle-result${result.won ? '' : ' result-lost'}`} aria-labelledby="sekizle-result-title">
       <div className="result-heading">
-        <span className="result-icon" aria-hidden="true">{result.won ? '✓' : '·'}</span>
+        <span className="result-icon" aria-hidden="true">{result.won ? '✓' : '×'}</span>
         <div>
           <h2 id="sekizle-result-title" ref={heading} tabIndex={-1}>{result.won ? 'Sekizini de buldun!' : 'Tahmin hakkın bitti.'}</h2>
           <p>{resultMessage(result)}</p>
@@ -86,15 +86,18 @@ export default function SekizleResult({ result, targets, onStatistics, onNewGame
       </dl>
       <ol className="sekizle-result-words">
         {targets.map((word, index) => (
-          <li key={word}><strong>{word.toLocaleUpperCase('tr-TR')}</strong>
-            <span>{result.solvedAt[index] === null ? 'Çözülemedi' : `${result.solvedAt[index]}. tahminde`}</span>
+          <li key={word} data-solved={result.solvedAt[index] !== null}>
+            <span className="sekizle-result-board">Kelime {index + 1}</span>
+            <strong>{word.toLocaleUpperCase('tr-TR')}</strong>
+            <span className="sekizle-result-state">{result.solvedAt[index] === null
+              ? 'Çözülemedi' : <><span aria-hidden="true">✓ </span>{result.solvedAt[index]}. tahminde</>}</span>
           </li>
         ))}
       </ol>
       <div className="result-actions">
-        <button type="button" className="site-button site-button-primary" aria-disabled={shareStatus === 'sharing'} onClick={shareResult}>Paylaş</button>
+        {onNewGame && <button type="button" className="site-button site-button-primary" onClick={onNewGame}>Yeni Oyun</button>}
+        <button type="button" className="site-button site-button-secondary" aria-disabled={shareStatus === 'sharing'} onClick={shareResult}>Sonucu Paylaş</button>
         <button type="button" className="site-button site-button-secondary" aria-haspopup="dialog" onClick={event => onStatistics(event.currentTarget)}>İstatistikler</button>
-        {onNewGame && <button type="button" className="site-button site-button-ghost" onClick={onNewGame}>Yeni oyun</button>}
       </div>
       {result.mode === 'daily' && <DailyCountdown />}
       <p className="result-copy-status" role="status">{shareStatus === 'copied' && 'Sonuç kopyalandı.'}</p>

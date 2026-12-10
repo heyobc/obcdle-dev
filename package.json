@@ -5,12 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:sekizle": "vite --mode sekizle",
     "dev:playtest": "vite --mode playtest",
     "dev:original": "vite --mode original",
     "build": "tsc -b && vite build",
     "build:pages": "python scripts/validate_release_data.py --mode release --root release/pages --pages-rc3 && tsc -b && vite build --mode pages",
     "lint": "eslint .",
-    "test": "python -m unittest discover -s tests -p test_validate_release_data.py && node --test tests/chain-regression.test.mjs tests/feedback-sync.test.mjs tests/chain-playtest.test.mjs tests/puzzle-diversity.test.mjs tests/original-playtest.test.mjs tests/octordle.test.mjs",
+    "test": "python -m unittest discover -s tests && node --test tests/chain-regression.test.mjs tests/feedback-sync.test.mjs tests/chain-playtest.test.mjs tests/puzzle-diversity.test.mjs tests/original-playtest.test.mjs tests/octordle.test.mjs tests/puzzle-expansion.experimental.test.mjs",
     "validate:data": "python scripts/validate_release_data.py --mode development",
     "validate:release": "python scripts/validate_release_data.py --mode release",
     "preview": "vite preview"

@@ -7,18 +7,22 @@ import SettingsPanel from './SettingsPanel'
 import { useThemePreference } from './useThemePreference'
 import type { WelcomeMessage } from './welcomeMessages'
 import './App.css'
+import { sekizleAvailable } from './sekizleAvailability'
 
-const SekizleStatistics = import.meta.env.DEV ? lazy(() => import('./games/octordle/SekizleStatistics')) : null
-const OctordleGame = import.meta.env.DEV ? lazy(() => import('./games/octordle/OctordleGame')) : null
+declare const __OBCDLE_SEKIZLE_PAGES__: boolean
+const SekizleStatistics = import.meta.env.DEV || __OBCDLE_SEKIZLE_PAGES__
+  ? lazy(() => import('./games/octordle/SekizleStatistics')) : null
+const OctordleGame = import.meta.env.DEV || __OBCDLE_SEKIZLE_PAGES__
+  ? lazy(() => import('./games/octordle/OctordleGame')) : null
 
 const links = [
   { href: '#/', label: 'Ana sayfa' },
   { href: '#/kelime-zinciri', label: 'Kelime Zinciri' },
-  { href: '#/gunluk', label: 'Günlük' },
-  ...(import.meta.env.DEV ? [{ href: '#/octordle', label: 'Sekizle' } as const] : []),
+  ...(sekizleAvailable ? [{ href: '#/octordle', label: 'Sekizle' } as const] : []),
 ] as const
 
 function getRoute() {
+  if (window.location.hash === '#/gunluk') return '#/gunluk'
   return links.find(link => link.href === window.location.hash)?.href ?? '#/'
 }
 
@@ -71,7 +75,7 @@ export default function App({ welcome }: { welcome: WelcomeMessage }) {
 
           <nav className="site-nav" aria-label="Ana menü">
             {links.map(({ href, label }) => (
-              <a key={href} href={href} aria-current={route === href ? 'page' : undefined}>
+              <a key={href} href={href} aria-current={(route === '#/gunluk' ? '#/kelime-zinciri' : route) === href ? 'page' : undefined}>
                 {label}
               </a>
             ))}

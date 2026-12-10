@@ -1,2 +1,3 @@
 # The release manifest hashes the original package bytes.
 release/pages/data/processed/** -text
+release/sekizle-dictionary/** -text
